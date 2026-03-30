@@ -1,6 +1,8 @@
 # Vibe-Pairing
 
-> High-performance nested proxy tunneling solution - securely layer a private proxy (L2) on top of an existing transparent gateway (L1) with zero-leak protection.
+English | [中文](README_ZH.md)
+
+> Secure nested proxy tunneling solution with built-in multi-dimensional security audit. Layer a private residential proxy (L2) on top of an existing transparent gateway (L1) with zero-leak protection.
 
 ## Overview
 
@@ -90,7 +92,7 @@ vibe launch --config my-config.yaml --app browser --country JP
 | Protocol | [Hysteria2](https://v2.hysteria.network/) | QUIC/UDP based, packet loss resistant |
 | Server | Docker + Hysteria2 | One-click deploy, host network mode |
 | Compatibility | [Mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) | Clash-compatible YAML generation |
-| GUI (Planned) | Tauri v2 (Rust + Vue3) | Lightweight, secure, native APIs |
+| GUI (WIP) | [Wails v3](https://wails.io) + Vue3 | Go direct binding, no Rust needed, cross-platform |
 
 ## Security Design
 
@@ -102,7 +104,7 @@ vibe launch --config my-config.yaml --app browser --country JP
 | DNS resolution leak | Fake-IP mode + remote DNS resolution |
 | WebRTC real IP leak | Anti-fingerprint browser launcher |
 | Device fingerprint mismatch | One-click timezone/language alignment |
-| Remote node offline | Kill Switch auto-block (planned) |
+| Remote node offline | Kill Switch auto-block (Windows netsh, Linux iptables, macOS pf) |
 
 ## Project Structure
 
@@ -127,8 +129,11 @@ internal/
     api.go                     JSON-RPC API for GUI
   dns/
     fakeip.go                  DNS Fake-IP module
+  killswitch.go                Kill Switch (auto-block on disconnect)
 server/                        Hysteria2 one-click deploy
+gui/vibe-pairing-gui/          Wails v3 + Vue3 desktop GUI
 configs/example.yaml           Example config
+TODO.md                        Project roadmap and task tracking
 ```
 
 ## License
