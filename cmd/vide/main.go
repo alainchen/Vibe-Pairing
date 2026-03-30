@@ -5,16 +5,19 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
+	"syscall"
 
 	"github.com/AlainChen/vide-pairing/internal/config"
 	"github.com/AlainChen/vide-pairing/internal/probe"
+	vidert "github.com/AlainChen/vide-pairing/internal/runtime"
 	"github.com/AlainChen/vide-pairing/internal/security"
 
 	"gopkg.in/yaml.v3"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -37,6 +40,12 @@ func main() {
 		cmdBrowser()
 	case "fix-tz":
 		cmdFixTimezone()
+	case "run":
+		cmdRun()
+	case "launch":
+		cmdLaunch()
+	case "api":
+		vidert.RunAPIServer()
 	case "version":
 		fmt.Printf("vide-pairing v%s\n", version)
 	case "help", "-h", "--help":
@@ -59,9 +68,12 @@ Commands:
   probe       Detect network environment (MTU, outbound IP)
   link        Encode/decode VideLink share codes
   check       Pre-flight security audit (IP type, DNS, WebRTC, timezone)
-  health      Check if friend's node is online
+  health      Check remote node online status
   browser     Launch anti-fingerprint Chrome session
   fix-tz      Align system timezone with IP geolocation
+  run         Start sing-box tunnel (auto-downloads sing-box)
+  launch      One-click: tunnel → audit → fix → launch app
+  api         Start JSON-RPC server for GUI (stdin/stdout)
   version     Print version information
   help        Show this help message
 
@@ -482,4 +494,124 @@ func statusIcon(pass bool) string {
 		return "✅"
 	}
 	return "❌"
+}
+
+// ── Phase 2 Commands ──
+
+func cmdRun() {
+	configPath := "configs/example.yaml"
+
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--config", "-c":
+			if i+1 < len(args) { configPath = args[i+1]; i++ }
+		}
+	}
+
+	// Load user config
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error reading config: %v\n", err)
+		os.Exit(1)
+	}
+
+	var userCfg config.UserConfig
+	if err := yaml.Unmarshal(data, &userCfg); err != nil {
+		fmt.Fprintf(os.Stderr, "Error parsing config: %v\n", err)
+		os.Exit(1)
+	}
+
+	// Create and start tunnel
+	tunnel := vidert.NewTunnel()
+	tunnel.OnStateChange = func(old, new vidert.TunnelState) {
+		fmt.Printf("🔄 Tunnel: %s → %s\n", old, new)
+	}
+
+	fmt.Println("🚀 Starting Vide-Pairing tunnel...")
+	if err := tunnel.Start(&userCfg); err != nil {
+		fmt.Fprintf(os.Stderr, "❌ Failed: %v\n", err)
+		os.Exit(1)
+	}
+
+	status := tunnel.Status()
+	fmt.Printf("✅ Tunnel started (PID: %d)\n", status.PID)
+	fmt.Println("   Press Ctrl+C to stop")
+
+	// Wait for interrupt
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	<-sigCh
+
+	fmt.Println("\n🛑 Shutting down tunnel...")
+	tunnel.Stop()
+	fmt.Println("✅ Tunnel stopped.")
+}
+
+func cmdLaunch() {
+	opts := vidert.LaunchOptions{
+		ConfigPath:      "configs/example.yaml",
+		Country:         "",
+		App:             "",
+		AutoFixTimezone: false,
+	}
+
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--config", "-c":
+			if i+1 < len(args) { opts.ConfigPath = args[i+1]; i++ }
+		case "--country":
+			if i+1 < len(args) { opts.Country = args[i+1]; i++ }
+		case "--app":
+			if i+1 < len(args) { opts.App = args[i+1]; i++ }
+		case "--fix-tz":
+			opts.AutoFixTimezone = true
+		case "--skip-health":
+			opts.SkipHealthCheck = true
+		}
+	}
+
+	fmt.Println("🚀 Vide-Pairing One-Click Launch")
+	fmt.Println("==================================")
+	fmt.Println()
+
+	tunnel := vidert.NewTunnel()
+
+	result := vidert.LaunchPipeline(&opts, tunnel, func(step vidert.LaunchStep) {
+		icon := "⏳"
+		switch step.Status {
+		case "done":
+			icon = "✅"
+		case "failed":
+			icon = "❌"
+		case "skipped":
+			icon = "⏭️"
+		case "running":
+			icon = "🔄"
+		}
+		msg := step.Name
+		if step.Message != "" {
+			msg += " — " + step.Message
+		}
+		fmt.Printf("  %s %s\n", icon, msg)
+	})
+
+	fmt.Println()
+	if result.Success {
+		fmt.Println("🎉 Launch complete!")
+		fmt.Println("   Press Ctrl+C to disconnect")
+
+		// Wait for interrupt
+		sigCh := make(chan os.Signal, 1)
+		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+		<-sigCh
+
+		fmt.Println("\n🛑 Shutting down...")
+		tunnel.Stop()
+	} else {
+		fmt.Fprintf(os.Stderr, "❌ Launch failed: %s\n", result.Error)
+		tunnel.Stop()
+		os.Exit(1)
+	}
 }
