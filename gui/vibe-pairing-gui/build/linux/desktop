@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Vibe-Pairing
+Comment=Secure Nested Proxy Tunnel
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/vibe-pairing-gui.exe %u
+Terminal=false
+Type=Application
+Icon=vibe-pairing-gui.exe
+Categories=Utility;
+StartupWMClass=vibe-pairing-gui.exe
+
+ 
