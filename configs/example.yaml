@@ -1,0 +1,49 @@
+# Vide-Pairing: 用户配置文件示例
+# 此文件定义了嵌套代理的全部参数
+
+# 私有节点配置 (L2 层: 朋友家服务器)
+private_node:
+  server: "203.0.113.50"       # 朋友家服务器 IP
+  port: 443                     # 服务端口
+  password: "your-secret-pw"    # 认证密码
+  protocol: "hysteria2"         # 协议 (hysteria2 / tuic)
+  sni: "www.microsoft.com"      # SNI 伪装域名 (流量看起来像访问微软)
+  insecure: true                # 允许自签证书
+  # port_hopping: "20000-40000" # 端口跳跃 (可选, 绕过防火墙长连接审计)
+
+# 路由配置: 决定哪些流量走代理
+routing:
+  default_action: "proxy"       # 默认行为: proxy (全局代理) 或 direct (全局直连)
+  block_ipv6: true              # 阻断 IPv6 防止泄露 (强烈推荐)
+  
+  # 进程级分流: 只有这些进程走私有代理
+  proxy_processes:
+    - "Telegram.exe"
+    - "Discord.exe"
+    - "chrome.exe"
+  
+  # 这些进程直连 (不经过私有代理)
+  direct_processes:
+    - "WeChat.exe"
+    - "DingTalk.exe"
+  
+  # 域名分流
+  proxy_domains:
+    - "telegram.org"
+    - "t.me"
+    - "discord.com"
+  
+  direct_domains:
+    - "baidu.com"
+    - "qq.com"
+
+# DNS 配置
+dns:
+  fake_ip: true                    # 启用 Fake-IP 模式 (强烈推荐)
+  fake_ipv4_range: "198.18.0.0/15"  # Fake-IP 地址范围
+  remote_dns: "https://8.8.8.8/dns-query"  # 远端 DNS (通过代理解析)
+
+# TUN 设备配置
+tun:
+  auto_mtu: true                # 自动探测并对齐 MTU
+  # mtu: 1400                   # 手动指定 MTU (auto_mtu=false 时使用)

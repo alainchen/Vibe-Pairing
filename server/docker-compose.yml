@@ -1,0 +1,11 @@
+version: '3.9'
+services:
+  hysteria:
+    image: tobyxdd/hysteria:latest
+    container_name: vide-receiver
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./server.yaml:/etc/hysteria/server.yaml
+      - ./certs:/etc/hysteria/certs
+    command: server -c /etc/hysteria/server.yaml
