@@ -1,0 +1,12 @@
+# Vibe-Pairing linguist overrides
+# Fix GitHub language detection for Wails template files
+
+# Wails build templates are not our code
+gui/vibe-pairing-gui/build/** linguist-vendored
+gui/vibe-pairing-gui/frontend/node_modules/** linguist-vendored
+
+# Explicitly mark our actual languages
+*.go linguist-language=Go
+*.vue linguist-language=Vue
+*.ts linguist-language=TypeScript
+*.css linguist-language=CSS
