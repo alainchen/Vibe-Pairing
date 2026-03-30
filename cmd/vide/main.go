@@ -4,14 +4,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"runtime"
 
 	"github.com/AlainChen/vide-pairing/internal/config"
 	"github.com/AlainChen/vide-pairing/internal/probe"
+	"github.com/AlainChen/vide-pairing/internal/security"
 
 	"gopkg.in/yaml.v3"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -26,6 +29,14 @@ func main() {
 		cmdProbe()
 	case "link":
 		cmdLink()
+	case "check":
+		cmdCheck()
+	case "health":
+		cmdHealth()
+	case "browser":
+		cmdBrowser()
+	case "fix-tz":
+		cmdFixTimezone()
 	case "version":
 		fmt.Printf("vide-pairing v%s\n", version)
 	case "help", "-h", "--help":
@@ -47,6 +58,10 @@ Commands:
   generate    Generate proxy configuration from a YAML config file
   probe       Detect network environment (MTU, outbound IP)
   link        Encode/decode VideLink share codes
+  check       Pre-flight security audit (IP type, DNS, WebRTC, timezone)
+  health      Check if friend's node is online
+  browser     Launch anti-fingerprint Chrome session
+  fix-tz      Align system timezone with IP geolocation
   version     Print version information
   help        Show this help message
 
@@ -265,4 +280,206 @@ func cmdLinkDecode() {
 	data, _ := json.MarshalIndent(link, "", "  ")
 	fmt.Println("📋 Decoded VideLink:")
 	fmt.Println(string(data))
+}
+
+// ── Phase 1.5 Commands ──
+
+func cmdCheck() {
+	fmt.Println("🛫 Vide-Pairing Pre-flight Check")
+	fmt.Println("==================================")
+	fmt.Println()
+
+	result := security.RunFullAudit()
+
+	// 1. IP Type
+	icon := statusIcon(result.IPCheck.Pass)
+	fmt.Printf("1. IP 类型      %s %s (%s, %s)\n", icon, result.IPCheck.Type, result.IPCheck.ISP, result.IPCheck.City)
+	if !result.IPCheck.Pass {
+		fmt.Printf("   %s\n", result.IPCheck.Reason)
+	}
+
+	// 2. DNS Leak
+	icon = statusIcon(result.DNSCheck.Pass)
+	if result.DNSCheck.Pass {
+		fmt.Printf("2. DNS 泄露     %s Clean\n", icon)
+	} else {
+		fmt.Printf("2. DNS 泄露     %s Leaked: %v\n", icon, result.DNSCheck.LeakedDNS)
+		fmt.Printf("   %s\n", result.DNSCheck.Reason)
+	}
+
+	// 3. WebRTC
+	icon = "✅"
+	if !result.WebRTCCheck.Pass {
+		icon = "⚠️"
+	}
+	if len(result.WebRTCCheck.BrowsersDetected) > 0 {
+		fmt.Printf("3. WebRTC       %s %s\n", icon, result.WebRTCCheck.Warning)
+		fmt.Printf("   💡 %s\n", result.WebRTCCheck.Guidance)
+	} else {
+		fmt.Printf("3. WebRTC       %s No browsers detected\n", icon)
+	}
+
+	// 4. Timezone
+	icon = statusIcon(result.TimezoneCheck.Pass)
+	fmt.Printf("4. 时区匹配     %s System: %s ↔ IP: %s\n", icon,
+		result.TimezoneCheck.SystemTimezone, result.TimezoneCheck.IPCountry)
+	if !result.TimezoneCheck.Pass {
+		fmt.Printf("   %s\n", result.TimezoneCheck.Warning)
+	}
+
+	// 5. IPv6
+	icon = statusIcon(result.IPv6Check.Pass)
+	if result.IPv6Check.Pass {
+		fmt.Printf("5. IPv6 泄露    %s Blocked\n", icon)
+	} else {
+		fmt.Printf("5. IPv6 泄露    %s %s\n", icon, result.IPv6Check.Reason)
+	}
+
+	fmt.Println()
+	if result.Ready {
+		fmt.Println("结论: ✅ Ready for Claude Code")
+	} else {
+		fmt.Println("结论: ❌ NOT ready — fix failed checks above")
+	}
+}
+
+func cmdHealth() {
+	server := ""
+	port := 443
+	sni := "www.microsoft.com"
+
+	// Try to load from config
+	configPath := "configs/example.yaml"
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--server", "-s":
+			if i+1 < len(args) { server = args[i+1]; i++ }
+		case "--port", "-p":
+			if i+1 < len(args) { fmt.Sscanf(args[i+1], "%d", &port); i++ }
+		case "--config", "-c":
+			if i+1 < len(args) { configPath = args[i+1]; i++ }
+		}
+	}
+
+	// If no explicit server, try loading from config
+	if server == "" {
+		data, err := os.ReadFile(configPath)
+		if err == nil {
+			var cfg config.UserConfig
+			if yaml.Unmarshal(data, &cfg) == nil && cfg.PrivateNode.Server != "" {
+				server = cfg.PrivateNode.Server
+				port = cfg.PrivateNode.Port
+				if cfg.PrivateNode.SNI != "" {
+					sni = cfg.PrivateNode.SNI
+				}
+			}
+		}
+	}
+
+	if server == "" {
+		fmt.Fprintln(os.Stderr, "Error: --server is required (or provide --config)")
+		os.Exit(1)
+	}
+
+	fmt.Printf("🔍 Checking %s:%d ...\n", server, port)
+	result := probe.CheckHealth(server, port, sni)
+
+	switch result.Status {
+	case probe.StatusOnline:
+		fmt.Printf("✅ Online (RTT: %dms)\n", result.RTT.Milliseconds())
+	case probe.StatusDegraded:
+		fmt.Printf("⚠️ Degraded (RTT: %dms — high latency)\n", result.RTT.Milliseconds())
+	case probe.StatusOffline:
+		fmt.Printf("❌ Offline: %s\n", result.Error)
+	}
+}
+
+func cmdBrowser() {
+	country := ""
+	proxyAddr := ""
+
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--country":
+			if i+1 < len(args) { country = args[i+1]; i++ }
+		case "--proxy":
+			if i+1 < len(args) { proxyAddr = args[i+1]; i++ }
+		case "--script":
+			// Generate a .bat script instead of launching
+			if country == "" { country = "JP" }
+			profile := security.CountryToProfile(country)
+			profile.ProxyAddr = proxyAddr
+			outFile := "vide-browser.bat"
+			if runtime.GOOS != "windows" {
+				outFile = "vide-browser.sh"
+			}
+			if err := security.GenerateBrowserScript(profile, outFile); err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("✅ Browser script saved: %s\n", outFile)
+			fmt.Println("   Double-click to launch a safe browser session.")
+			return
+		}
+	}
+
+	if country == "" {
+		country = "JP" // Default for Japanese friend
+	}
+
+	profile := security.CountryToProfile(country)
+	profile.ProxyAddr = proxyAddr
+
+	fmt.Println("🌐 Launching anti-fingerprint Chrome...")
+	fmt.Printf("   WebRTC: DISABLED | TZ: %s | Lang: %s\n", profile.Timezone, profile.Language)
+
+	if err := security.LaunchSafeBrowser(profile); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		fmt.Println("💡 Tip: Install Google Chrome, or use 'vide browser --script' to generate a launch script")
+		os.Exit(1)
+	}
+
+	fmt.Println("✅ Browser launched. Check browserleaks.com/webrtc for verification.")
+}
+
+func cmdFixTimezone() {
+	if len(os.Args) < 3 {
+		fmt.Println("Usage: vide fix-tz <country-code>")
+		fmt.Println("Example: vide fix-tz JP")
+		fmt.Println("\nSupported: JP, US, KR, SG, HK, TW, GB, DE, AU")
+		os.Exit(1)
+	}
+
+	country := os.Args[2]
+	cmd, err := security.FixSystemTimezone(country)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("🕐 To align timezone with %s, run:\n\n", country)
+	fmt.Printf("   %s\n\n", cmd)
+
+	if runtime.GOOS == "windows" {
+		fmt.Print("Run now? (requires admin) [y/N]: ")
+		var answer string
+		fmt.Scanln(&answer)
+		if answer == "y" || answer == "Y" {
+			execCmd := exec.Command("powershell", "-Command", "Start-Process", "cmd", "-ArgumentList", fmt.Sprintf("'/c %s'", cmd), "-Verb", "RunAs")
+			if err := execCmd.Run(); err != nil {
+				fmt.Fprintf(os.Stderr, "Failed: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Println("✅ Timezone updated!")
+		}
+	}
+}
+
+func statusIcon(pass bool) string {
+	if pass {
+		return "✅"
+	}
+	return "❌"
 }
