@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AlainChen/vide-pairing/internal/config"
+	"github.com/AlainChen/vibe-pairing/internal/config"
 )
 
 // TunnelState represents the current tunnel lifecycle state.
@@ -79,7 +79,7 @@ func (t *Tunnel) Start(userCfg *config.UserConfig) error {
 
 	// Write config to temp file
 	home, _ := os.UserHomeDir()
-	configDir := filepath.Join(home, ".vide-pairing")
+	configDir := filepath.Join(home, ".vibe-pairing")
 	os.MkdirAll(configDir, 0755)
 	configPath := filepath.Join(configDir, "singbox-config.json")
 

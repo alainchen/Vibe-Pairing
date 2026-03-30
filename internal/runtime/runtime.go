@@ -23,7 +23,7 @@ const (
 	SingBoxVersion = "1.13.4"
 
 	// BinDir stores sing-box binary under user home.
-	BinDir = ".vide-pairing/bin"
+	BinDir = ".vibe-pairing/bin"
 )
 
 // BinaryStatus reports the state of the sing-box binary.

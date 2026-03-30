@@ -91,7 +91,7 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 		map[string]interface{}{
 			"tag":        "dns-remote",
 			"address":    remoteDNS,
-			"detour":     "vide-private",
+			"detour":     "vibe-private",
 			"strategy":   "prefer_ipv4",
 		},
 	}
@@ -145,7 +145,7 @@ func buildInbounds(cfg *UserConfig) []interface{} {
 	tunInbound := map[string]interface{}{
 		"type":                     "tun",
 		"tag":                      "tun-in",
-		"interface_name":           "vide-tun",
+		"interface_name":           "vibe-tun",
 		"mtu":                      mtu,
 		"inet4_address":            "172.19.0.1/30",
 		"auto_route":               true,
@@ -159,14 +159,14 @@ func buildInbounds(cfg *UserConfig) []interface{} {
 }
 
 // buildOutbounds constructs the outbound chain:
-//   vide-private (Hysteria2) --detour--> company-gateway (Direct) --> Internet
+//   vibe-private (Hysteria2) --detour--> company-gateway (Direct) --> Internet
 func buildOutbounds(cfg *UserConfig) []interface{} {
 	node := cfg.PrivateNode
 
 	// L2: Private proxy (Friend's home node)
 	privateOutbound := map[string]interface{}{
 		"type":        node.Protocol,
-		"tag":         "vide-private",
+		"tag":         "vibe-private",
 		"server":      node.Server,
 		"server_port": node.Port,
 		"password":    node.Password,
@@ -240,7 +240,7 @@ func buildRoute(cfg *UserConfig) SingboxRoute {
 	if len(cfg.Routing.ProxyProcesses) > 0 {
 		rules = append(rules, map[string]interface{}{
 			"process_name": cfg.Routing.ProxyProcesses,
-			"outbound":     "vide-private",
+			"outbound":     "vibe-private",
 		})
 	}
 
@@ -256,7 +256,7 @@ func buildRoute(cfg *UserConfig) SingboxRoute {
 	if len(cfg.Routing.ProxyDomains) > 0 {
 		rules = append(rules, map[string]interface{}{
 			"domain_suffix": cfg.Routing.ProxyDomains,
-			"outbound":      "vide-private",
+			"outbound":      "vibe-private",
 		})
 	}
 
@@ -269,7 +269,7 @@ func buildRoute(cfg *UserConfig) SingboxRoute {
 	}
 
 	// Determine final/default action
-	finalOutbound := "vide-private"
+	finalOutbound := "vibe-private"
 	if cfg.Routing.DefaultAction == "direct" {
 		finalOutbound = "direct-out"
 	}

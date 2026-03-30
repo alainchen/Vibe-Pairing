@@ -102,7 +102,7 @@ func GenerateBrowserScript(profile *BrowserProfile, outputPath string) error {
 		flagStr := strings.Join(flags, " ")
 		script = fmt.Sprintf(`@echo off
 echo ====================================
-echo  Vide-Pairing Safe Browser Launcher
+echo  vibe-pairing Safe Browser Launcher
 echo ====================================
 echo.
 echo WebRTC: DISABLED
@@ -118,7 +118,7 @@ start "" "%s" %s
 		// Unix shell script
 		flagStr := strings.Join(flags, " \\\n    ")
 		script = fmt.Sprintf(`#!/bin/bash
-echo "Vide-Pairing Safe Browser Launcher"
+echo "vibe-pairing Safe Browser Launcher"
 echo "WebRTC: DISABLED | TZ: %s | Lang: %s"
 "%s" \
     %s &
@@ -162,7 +162,7 @@ func findChrome() string {
 // getSafeBrowserProfileDir returns a dedicated profile directory for safe browsing.
 func getSafeBrowserProfileDir() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".vide-pairing", "chrome-profile")
+	return filepath.Join(home, ".vibe-pairing", "chrome-profile")
 }
 
 // CountryToProfile maps a country code to a browser fingerprint profile.

@@ -9,10 +9,10 @@ import (
 	"runtime"
 	"syscall"
 
-	"github.com/AlainChen/vide-pairing/internal/config"
-	"github.com/AlainChen/vide-pairing/internal/probe"
-	vidert "github.com/AlainChen/vide-pairing/internal/runtime"
-	"github.com/AlainChen/vide-pairing/internal/security"
+	"github.com/AlainChen/vibe-pairing/internal/config"
+	"github.com/AlainChen/vibe-pairing/internal/probe"
+	vibrt "github.com/AlainChen/vibe-pairing/internal/runtime"
+	"github.com/AlainChen/vibe-pairing/internal/security"
 
 	"gopkg.in/yaml.v3"
 )
@@ -45,9 +45,9 @@ func main() {
 	case "launch":
 		cmdLaunch()
 	case "api":
-		vidert.RunAPIServer()
+		vibrt.RunAPIServer()
 	case "version":
-		fmt.Printf("vide-pairing v%s\n", version)
+		fmt.Printf("vibe-pairing v%s\n", version)
 	case "help", "-h", "--help":
 		printUsage()
 	default:
@@ -58,10 +58,10 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println(`Vide-Pairing - Nested Proxy Tunneling Solution
+	fmt.Println(`Vibe-Pairing - Nested Proxy Tunneling Solution
 
 Usage:
-  vide <command> [arguments]
+  vibe <command> [arguments]
 
 Commands:
   generate    Generate proxy configuration from a YAML config file
@@ -72,7 +72,7 @@ Commands:
   browser     Launch anti-fingerprint Chrome session
   fix-tz      Align system timezone with IP geolocation
   run         Start sing-box tunnel (auto-downloads sing-box)
-  launch      One-click: tunnel → audit → fix → launch app
+  launch      One-click: tunnel -> audit -> fix -> launch app
   api         Start JSON-RPC server for GUI (stdin/stdout)
   version     Print version information
   help        Show this help message
@@ -84,14 +84,14 @@ Generate Flags:
   --merge, -m    Merge into existing Clash config file (clash mode only)
 
 Examples:
-  vide generate --config configs/example.yaml
-  vide generate --config configs/example.yaml --format clash
-  vide generate -c config.yaml -f clash --merge ~/.config/clash/config.yaml
-  vide generate -c config.yaml -o singbox.json
-  vide probe
-  vide probe --target 8.8.8.8
-  vide link encode --server 1.2.3.4 --port 443 --password secret
-  vide link decode vide://...`)
+  vibe generate --config configs/example.yaml
+  vibe generate --config configs/example.yaml --format clash
+  vibe generate -c config.yaml -f clash --merge ~/.config/clash/config.yaml
+  vibe generate -c config.yaml -o singbox.json
+  vibe probe
+  vibe probe --target 8.8.8.8
+  vibe link encode --server 1.2.3.4 --port 443 --password secret
+  vibe link decode vibe://...`)
 }
 
 func cmdGenerate() {
@@ -100,7 +100,6 @@ func cmdGenerate() {
 	format := "singbox"
 	mergePath := ""
 
-	// Parse flags
 	args := os.Args[2:]
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -115,7 +114,6 @@ func cmdGenerate() {
 		}
 	}
 
-	// Read user config
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error reading config: %v\n", err)
@@ -128,104 +126,89 @@ func cmdGenerate() {
 		os.Exit(1)
 	}
 
-	var output []byte
-
 	switch format {
-	case "singbox":
-		output, err = config.GenerateJSON(&userCfg)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error generating sing-box config: %v\n", err)
-			os.Exit(1)
-		}
 	case "clash":
 		if mergePath != "" {
-			// Merge mode: inject into existing Clash config
-			existingData, readErr := os.ReadFile(mergePath)
-			if readErr != nil {
-				fmt.Fprintf(os.Stderr, "Error reading existing Clash config: %v\n", readErr)
+			existingData, err := os.ReadFile(mergePath)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error reading merge file: %v\n", err)
 				os.Exit(1)
 			}
-			output, err = config.MergeIntoClashConfig(existingData, &userCfg)
+			merged, err := config.MergeIntoClashConfig(existingData, &userCfg)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error merging: %v\n", err)
+				os.Exit(1)
+			}
+			writeOutput(merged, outputPath)
 		} else {
-			// Standalone snippet mode
-			output, err = config.GenerateClashYAML(&userCfg)
-		}
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error generating Clash config: %v\n", err)
-			os.Exit(1)
+			clashYAML, err := config.GenerateClashYAML(&userCfg)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Error generating Clash: %v\n", err)
+				os.Exit(1)
+			}
+			writeOutput(clashYAML, outputPath)
 		}
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown format: %s (use 'singbox' or 'clash')\n", format)
-		os.Exit(1)
-	}
-
-	// Output
-	if outputPath != "" {
-		if err := os.WriteFile(outputPath, output, 0644); err != nil {
-			fmt.Fprintf(os.Stderr, "Error writing output: %v\n", err)
+		jsonBytes, err := config.GenerateJSON(&userCfg)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error generating config: %v\n", err)
 			os.Exit(1)
 		}
-		fmt.Printf("✅ %s config written to: %s\n", format, outputPath)
-	} else {
-		fmt.Println(string(output))
+		writeOutput(jsonBytes, outputPath)
 	}
+}
+
+
+func writeOutput(data []byte, outputPath string) {
+	if outputPath == "" {
+		fmt.Println(string(data))
+		return
+	}
+	if err := os.WriteFile(outputPath, data, 0644); err != nil {
+		fmt.Fprintf(os.Stderr, "Error writing output: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("Written to %s\n", outputPath)
 }
 
 func cmdProbe() {
 	target := ""
-
 	args := os.Args[2:]
 	for i := 0; i < len(args); i++ {
-		if args[i] == "--target" || args[i] == "-t" {
-			if i+1 < len(args) {
-				target = args[i+1]
-				i++
-			}
+		if args[i] == "--target" && i+1 < len(args) {
+			target = args[i+1]
+			i++
 		}
 	}
 
-	fmt.Println("🔍 Probing network environment...")
-	fmt.Println()
-
-	// Detect outbound IP
-	fmt.Println("── Outbound IP ──")
-	outbound, err := probe.DetectOutbound()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "  ⚠️  Failed: %v\n", err)
-	} else {
-		fmt.Printf("  Public IP:  %s\n", outbound.IP)
-		fmt.Printf("  Local IP:   %s\n", outbound.LocalIP)
-		if outbound.Country != "" {
-			fmt.Printf("  Country:    %s\n", outbound.Country)
-		}
-		if outbound.Org != "" {
-			fmt.Printf("  Org:        %s\n", outbound.Org)
-		}
-		if outbound.IsGateway {
-			fmt.Println("  🏢 Detected: Corporate gateway/VPN")
-		}
+	if target == "" {
+		target = "8.8.8.8"
 	}
-	fmt.Println()
 
-	// Detect MTU
-	fmt.Println("── MTU Detection ──")
+	fmt.Printf("Probing MTU to %s...\n", target)
 	mtuResult, err := probe.DetectMTU(target)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "  ⚠️  Failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "MTU probe error: %v\n", err)
 	} else {
-		fmt.Printf("  Outer MTU:     %d bytes\n", mtuResult.OuterMTU)
-		fmt.Printf("  Inner MTU:     %d bytes (recommended for nested tunnel)\n", mtuResult.InnerMTU)
-		fmt.Printf("  Overhead:      80 bytes (Hysteria2/QUIC headers)\n")
-		fmt.Printf("  Probe target:  %s\n", mtuResult.Target)
+		fmt.Printf("Outer MTU: %d\nInner MTU: %d\n", mtuResult.OuterMTU, mtuResult.InnerMTU)
+	}
+
+	fmt.Println("\nDetecting outbound IP...")
+	info, err := probe.DetectOutbound()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+	} else {
+		fmt.Printf("IP: %s\nOrg: %s\nCountry: %s\nCity: %s\n",
+			info.IP, info.Org, info.Country, info.City)
 	}
 }
 
+
 func cmdLink() {
 	if len(os.Args) < 3 {
-		fmt.Println("Usage: vide link <encode|decode> [args]")
+		fmt.Println("Usage: vibe link <encode|decode> ...")
 		os.Exit(1)
 	}
-
 	switch os.Args[2] {
 	case "encode":
 		cmdLinkEncode()
@@ -238,13 +221,7 @@ func cmdLink() {
 }
 
 func cmdLinkEncode() {
-	link := config.VideLink{
-		Protocol: "hysteria2",
-		Port:     443,
-		Insecure: true,
-		SNI:      "www.microsoft.com",
-	}
-
+	link := config.VideLink{}
 	args := os.Args[3:]
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -254,31 +231,31 @@ func cmdLinkEncode() {
 			if i+1 < len(args) { fmt.Sscanf(args[i+1], "%d", &link.Port); i++ }
 		case "--password":
 			if i+1 < len(args) { link.Password = args[i+1]; i++ }
-		case "--protocol":
-			if i+1 < len(args) { link.Protocol = args[i+1]; i++ }
 		case "--sni":
 			if i+1 < len(args) { link.SNI = args[i+1]; i++ }
 		}
 	}
 
-	if link.Server == "" {
-		fmt.Fprintln(os.Stderr, "Error: --server is required")
+	if link.Server == "" || link.Port == 0 || link.Password == "" {
+		fmt.Fprintln(os.Stderr, "Error: --server, --port, --password required")
 		os.Exit(1)
+	}
+
+	if link.SNI == "" {
+		link.SNI = "www.microsoft.com"
 	}
 
 	code, err := config.EncodeVideLink(&link)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error encoding: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-
-	fmt.Println("🔗 VideLink code:")
-	fmt.Println(code)
+	fmt.Printf("VideLink: %s\n", code)
 }
 
 func cmdLinkDecode() {
 	if len(os.Args) < 4 {
-		fmt.Fprintln(os.Stderr, "Usage: vide link decode <vide://...>")
+		fmt.Fprintln(os.Stderr, "Usage: vibe link decode <code>")
 		os.Exit(1)
 	}
 
@@ -290,68 +267,63 @@ func cmdLinkDecode() {
 	}
 
 	data, _ := json.MarshalIndent(link, "", "  ")
-	fmt.Println("📋 Decoded VideLink:")
+	fmt.Println("Decoded VideLink:")
 	fmt.Println(string(data))
 }
 
-// ── Phase 1.5 Commands ──
+// -- Phase 1.5 Commands --
 
 func cmdCheck() {
-	fmt.Println("🛫 Vide-Pairing Pre-flight Check")
+	fmt.Println("Vibe-Pairing Pre-flight Check")
 	fmt.Println("==================================")
 	fmt.Println()
 
 	result := security.RunFullAudit()
 
-	// 1. IP Type
 	icon := statusIcon(result.IPCheck.Pass)
-	fmt.Printf("1. IP 类型      %s %s (%s, %s)\n", icon, result.IPCheck.Type, result.IPCheck.ISP, result.IPCheck.City)
+	fmt.Printf("1. IP Type      %s %s (%s, %s)\n", icon, result.IPCheck.Type, result.IPCheck.ISP, result.IPCheck.City)
 	if !result.IPCheck.Pass {
 		fmt.Printf("   %s\n", result.IPCheck.Reason)
 	}
 
-	// 2. DNS Leak
 	icon = statusIcon(result.DNSCheck.Pass)
 	if result.DNSCheck.Pass {
-		fmt.Printf("2. DNS 泄露     %s Clean\n", icon)
+		fmt.Printf("2. DNS Leak     %s Clean\n", icon)
 	} else {
-		fmt.Printf("2. DNS 泄露     %s Leaked: %v\n", icon, result.DNSCheck.LeakedDNS)
+		fmt.Printf("2. DNS Leak     %s Leaked: %v\n", icon, result.DNSCheck.LeakedDNS)
 		fmt.Printf("   %s\n", result.DNSCheck.Reason)
 	}
 
-	// 3. WebRTC
-	icon = "✅"
+	icon = "[OK]"
 	if !result.WebRTCCheck.Pass {
-		icon = "⚠️"
+		icon = "[WARN]"
 	}
 	if len(result.WebRTCCheck.BrowsersDetected) > 0 {
 		fmt.Printf("3. WebRTC       %s %s\n", icon, result.WebRTCCheck.Warning)
-		fmt.Printf("   💡 %s\n", result.WebRTCCheck.Guidance)
+		fmt.Printf("   Tip: %s\n", result.WebRTCCheck.Guidance)
 	} else {
 		fmt.Printf("3. WebRTC       %s No browsers detected\n", icon)
 	}
 
-	// 4. Timezone
 	icon = statusIcon(result.TimezoneCheck.Pass)
-	fmt.Printf("4. 时区匹配     %s System: %s ↔ IP: %s\n", icon,
+	fmt.Printf("4. Timezone     %s System: %s | IP: %s\n", icon,
 		result.TimezoneCheck.SystemTimezone, result.TimezoneCheck.IPCountry)
 	if !result.TimezoneCheck.Pass {
 		fmt.Printf("   %s\n", result.TimezoneCheck.Warning)
 	}
 
-	// 5. IPv6
 	icon = statusIcon(result.IPv6Check.Pass)
 	if result.IPv6Check.Pass {
-		fmt.Printf("5. IPv6 泄露    %s Blocked\n", icon)
+		fmt.Printf("5. IPv6 Leak    %s Blocked\n", icon)
 	} else {
-		fmt.Printf("5. IPv6 泄露    %s %s\n", icon, result.IPv6Check.Reason)
+		fmt.Printf("5. IPv6 Leak    %s %s\n", icon, result.IPv6Check.Reason)
 	}
 
 	fmt.Println()
 	if result.Ready {
-		fmt.Println("结论: ✅ Ready for Claude Code")
+		fmt.Println("Result: [PASS] Ready")
 	} else {
-		fmt.Println("结论: ❌ NOT ready — fix failed checks above")
+		fmt.Println("Result: [FAIL] NOT ready - fix failed checks above")
 	}
 }
 
@@ -359,9 +331,8 @@ func cmdHealth() {
 	server := ""
 	port := 443
 	sni := "www.microsoft.com"
-
-	// Try to load from config
 	configPath := "configs/example.yaml"
+
 	args := os.Args[2:]
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -374,7 +345,6 @@ func cmdHealth() {
 		}
 	}
 
-	// If no explicit server, try loading from config
 	if server == "" {
 		data, err := os.ReadFile(configPath)
 		if err == nil {
@@ -394,16 +364,16 @@ func cmdHealth() {
 		os.Exit(1)
 	}
 
-	fmt.Printf("🔍 Checking %s:%d ...\n", server, port)
+	fmt.Printf("Checking %s:%d ...\n", server, port)
 	result := probe.CheckHealth(server, port, sni)
 
 	switch result.Status {
 	case probe.StatusOnline:
-		fmt.Printf("✅ Online (RTT: %dms)\n", result.RTT.Milliseconds())
+		fmt.Printf("[OK] Online (RTT: %dms)\n", result.RTT.Milliseconds())
 	case probe.StatusDegraded:
-		fmt.Printf("⚠️ Degraded (RTT: %dms — high latency)\n", result.RTT.Milliseconds())
+		fmt.Printf("[WARN] Degraded (RTT: %dms)\n", result.RTT.Milliseconds())
 	case probe.StatusOffline:
-		fmt.Printf("❌ Offline: %s\n", result.Error)
+		fmt.Printf("[FAIL] Offline: %s\n", result.Error)
 	}
 }
 
@@ -419,47 +389,44 @@ func cmdBrowser() {
 		case "--proxy":
 			if i+1 < len(args) { proxyAddr = args[i+1]; i++ }
 		case "--script":
-			// Generate a .bat script instead of launching
 			if country == "" { country = "JP" }
 			profile := security.CountryToProfile(country)
 			profile.ProxyAddr = proxyAddr
-			outFile := "vide-browser.bat"
+			outFile := "vibe-browser.bat"
 			if runtime.GOOS != "windows" {
-				outFile = "vide-browser.sh"
+				outFile = "vibe-browser.sh"
 			}
 			if err := security.GenerateBrowserScript(profile, outFile); err != nil {
 				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 				os.Exit(1)
 			}
-			fmt.Printf("✅ Browser script saved: %s\n", outFile)
-			fmt.Println("   Double-click to launch a safe browser session.")
+			fmt.Printf("[OK] Browser script saved: %s\n", outFile)
 			return
 		}
 	}
 
 	if country == "" {
-		country = "JP" // Default for Japanese friend
+		country = "JP"
 	}
 
 	profile := security.CountryToProfile(country)
 	profile.ProxyAddr = proxyAddr
 
-	fmt.Println("🌐 Launching anti-fingerprint Chrome...")
+	fmt.Println("Launching anti-fingerprint Chrome...")
 	fmt.Printf("   WebRTC: DISABLED | TZ: %s | Lang: %s\n", profile.Timezone, profile.Language)
 
 	if err := security.LaunchSafeBrowser(profile); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		fmt.Println("💡 Tip: Install Google Chrome, or use 'vide browser --script' to generate a launch script")
+		fmt.Println("Tip: Install Chrome, or use 'vibe browser --script'")
 		os.Exit(1)
 	}
-
-	fmt.Println("✅ Browser launched. Check browserleaks.com/webrtc for verification.")
+	fmt.Println("[OK] Browser launched.")
 }
 
 func cmdFixTimezone() {
 	if len(os.Args) < 3 {
-		fmt.Println("Usage: vide fix-tz <country-code>")
-		fmt.Println("Example: vide fix-tz JP")
+		fmt.Println("Usage: vibe fix-tz <country-code>")
+		fmt.Println("Example: vibe fix-tz JP")
 		fmt.Println("\nSupported: JP, US, KR, SG, HK, TW, GB, DE, AU")
 		os.Exit(1)
 	}
@@ -471,7 +438,7 @@ func cmdFixTimezone() {
 		os.Exit(1)
 	}
 
-	fmt.Printf("🕐 To align timezone with %s, run:\n\n", country)
+	fmt.Printf("To align timezone with %s, run:\n\n", country)
 	fmt.Printf("   %s\n\n", cmd)
 
 	if runtime.GOOS == "windows" {
@@ -484,19 +451,19 @@ func cmdFixTimezone() {
 				fmt.Fprintf(os.Stderr, "Failed: %v\n", err)
 				os.Exit(1)
 			}
-			fmt.Println("✅ Timezone updated!")
+			fmt.Println("[OK] Timezone updated!")
 		}
 	}
 }
 
 func statusIcon(pass bool) string {
 	if pass {
-		return "✅"
+		return "[OK]"
 	}
-	return "❌"
+	return "[FAIL]"
 }
 
-// ── Phase 2 Commands ──
+// -- Phase 2 Commands --
 
 func cmdRun() {
 	configPath := "configs/example.yaml"
@@ -509,7 +476,6 @@ func cmdRun() {
 		}
 	}
 
-	// Load user config
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error reading config: %v\n", err)
@@ -522,34 +488,32 @@ func cmdRun() {
 		os.Exit(1)
 	}
 
-	// Create and start tunnel
-	tunnel := vidert.NewTunnel()
-	tunnel.OnStateChange = func(old, new vidert.TunnelState) {
-		fmt.Printf("🔄 Tunnel: %s → %s\n", old, new)
+	tunnel := vibrt.NewTunnel()
+	tunnel.OnStateChange = func(old, new vibrt.TunnelState) {
+		fmt.Printf("Tunnel: %s -> %s\n", old, new)
 	}
 
-	fmt.Println("🚀 Starting Vide-Pairing tunnel...")
+	fmt.Println("Starting Vibe-Pairing tunnel...")
 	if err := tunnel.Start(&userCfg); err != nil {
-		fmt.Fprintf(os.Stderr, "❌ Failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Failed: %v\n", err)
 		os.Exit(1)
 	}
 
 	status := tunnel.Status()
-	fmt.Printf("✅ Tunnel started (PID: %d)\n", status.PID)
+	fmt.Printf("[OK] Tunnel started (PID: %d)\n", status.PID)
 	fmt.Println("   Press Ctrl+C to stop")
 
-	// Wait for interrupt
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 	<-sigCh
 
-	fmt.Println("\n🛑 Shutting down tunnel...")
+	fmt.Println("\nShutting down tunnel...")
 	tunnel.Stop()
-	fmt.Println("✅ Tunnel stopped.")
+	fmt.Println("[OK] Tunnel stopped.")
 }
 
 func cmdLaunch() {
-	opts := vidert.LaunchOptions{
+	opts := vibrt.LaunchOptions{
 		ConfigPath:      "configs/example.yaml",
 		Country:         "",
 		App:             "",
@@ -572,45 +536,44 @@ func cmdLaunch() {
 		}
 	}
 
-	fmt.Println("🚀 Vide-Pairing One-Click Launch")
+	fmt.Println("Vibe-Pairing One-Click Launch")
 	fmt.Println("==================================")
 	fmt.Println()
 
-	tunnel := vidert.NewTunnel()
+	tunnel := vibrt.NewTunnel()
 
-	result := vidert.LaunchPipeline(&opts, tunnel, func(step vidert.LaunchStep) {
-		icon := "⏳"
+	result := vibrt.LaunchPipeline(&opts, tunnel, func(step vibrt.LaunchStep) {
+		icon := "..."
 		switch step.Status {
 		case "done":
-			icon = "✅"
+			icon = "[OK]"
 		case "failed":
-			icon = "❌"
+			icon = "[FAIL]"
 		case "skipped":
-			icon = "⏭️"
+			icon = "[SKIP]"
 		case "running":
-			icon = "🔄"
+			icon = "[..]"
 		}
 		msg := step.Name
 		if step.Message != "" {
-			msg += " — " + step.Message
+			msg += " - " + step.Message
 		}
 		fmt.Printf("  %s %s\n", icon, msg)
 	})
 
 	fmt.Println()
 	if result.Success {
-		fmt.Println("🎉 Launch complete!")
+		fmt.Println("Launch complete!")
 		fmt.Println("   Press Ctrl+C to disconnect")
 
-		// Wait for interrupt
 		sigCh := make(chan os.Signal, 1)
 		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 		<-sigCh
 
-		fmt.Println("\n🛑 Shutting down...")
+		fmt.Println("\nShutting down...")
 		tunnel.Stop()
 	} else {
-		fmt.Fprintf(os.Stderr, "❌ Launch failed: %s\n", result.Error)
+		fmt.Fprintf(os.Stderr, "Launch failed: %s\n", result.Error)
 		tunnel.Stop()
 		os.Exit(1)
 	}

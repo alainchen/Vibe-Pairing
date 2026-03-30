@@ -1,7 +1,6 @@
-# Vide-Pairing: 用户配置文件示例
-# 此文件定义了嵌套代理的全部参数
-
-# 私有节点配置 (L2 层: 朋友家服务器)
+# vibe-pairing: 用户配置文件示例
+# 此文件定义了嵌套代理的全部参�?
+# 私有节点配置 (L2 �? 朋友家服务器)
 private_node:
   server: "203.0.113.50"       # 朋友家服务器 IP
   port: 443                     # 服务端口
@@ -9,20 +8,18 @@ private_node:
   protocol: "hysteria2"         # 协议 (hysteria2 / tuic)
   sni: "www.microsoft.com"      # SNI 伪装域名 (流量看起来像访问微软)
   insecure: true                # 允许自签证书
-  # port_hopping: "20000-40000" # 端口跳跃 (可选, 绕过防火墙长连接审计)
+  # port_hopping: "20000-40000" # 端口跳跃 (可�? 绕过防火墙长连接审计)
 
-# 路由配置: 决定哪些流量走代理
-routing:
-  default_action: "proxy"       # 默认行为: proxy (全局代理) 或 direct (全局直连)
+# 路由配置: 决定哪些流量走代�?routing:
+  default_action: "proxy"       # 默认行为: proxy (全局代理) �?direct (全局直连)
   block_ipv6: true              # 阻断 IPv6 防止泄露 (强烈推荐)
   
-  # 进程级分流: 只有这些进程走私有代理
-  proxy_processes:
+  # 进程级分�? 只有这些进程走私有代�?  proxy_processes:
     - "Telegram.exe"
     - "Discord.exe"
     - "chrome.exe"
   
-  # 这些进程直连 (不经过私有代理)
+  # 这些进程直连 (不经过私有代�?
   direct_processes:
     - "WeChat.exe"
     - "DingTalk.exe"
@@ -45,5 +42,5 @@ dns:
 
 # TUN 设备配置
 tun:
-  auto_mtu: true                # 自动探测并对齐 MTU
-  # mtu: 1400                   # 手动指定 MTU (auto_mtu=false 时使用)
+  auto_mtu: true                # 自动探测并对�?MTU
+  # mtu: 1400                   # 手动指定 MTU (auto_mtu=false 时使�?

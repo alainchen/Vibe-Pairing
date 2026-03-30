@@ -40,8 +40,8 @@ func TestGenerateClashConfig_Valid(t *testing.T) {
 		if proxy["type"] != "hysteria2" {
 			t.Errorf("proxy type: got %v, want hysteria2", proxy["type"])
 		}
-		if proxy["name"] != "vide-friend-node" {
-			t.Errorf("proxy name: got %v, want vide-friend-node", proxy["name"])
+		if proxy["name"] != "vibe-friend-node" {
+			t.Errorf("proxy name: got %v, want vibe-friend-node", proxy["name"])
 		}
 		if proxy["server"] != "203.0.113.50" {
 			t.Errorf("proxy server: got %v", proxy["server"])
@@ -53,8 +53,8 @@ func TestGenerateClashConfig_Valid(t *testing.T) {
 			t.Fatal("should have at least 1 proxy-group")
 		}
 		group := clashCfg.ProxyGroups[0]
-		if group["name"] != "Vide-Pairing" {
-			t.Errorf("group name: got %v, want Vide-Pairing", group["name"])
+		if group["name"] != "vibe-pairing" {
+			t.Errorf("group name: got %v, want vibe-pairing", group["name"])
 		}
 	})
 
@@ -62,7 +62,7 @@ func TestGenerateClashConfig_Valid(t *testing.T) {
 		foundTelegram := false
 		foundWeChat := false
 		for _, rule := range clashCfg.Rules {
-			if strings.Contains(rule, "Telegram.exe") && strings.Contains(rule, "Vide-Pairing") {
+			if strings.Contains(rule, "Telegram.exe") && strings.Contains(rule, "vibe-pairing") {
 				foundTelegram = true
 			}
 			if strings.Contains(rule, "WeChat.exe") && strings.Contains(rule, "DIRECT") {
@@ -80,7 +80,7 @@ func TestGenerateClashConfig_Valid(t *testing.T) {
 	t.Run("has_domain_rules", func(t *testing.T) {
 		found := false
 		for _, rule := range clashCfg.Rules {
-			if strings.Contains(rule, "telegram.org") && strings.Contains(rule, "Vide-Pairing") {
+			if strings.Contains(rule, "telegram.org") && strings.Contains(rule, "vibe-pairing") {
 				found = true
 			}
 		}
@@ -120,8 +120,8 @@ func TestGenerateClashYAML_Format(t *testing.T) {
 	yamlStr := string(yamlBytes)
 
 	t.Run("has_header", func(t *testing.T) {
-		if !strings.Contains(yamlStr, "Vide-Pairing") {
-			t.Error("YAML should contain Vide-Pairing header")
+		if !strings.Contains(yamlStr, "vibe-pairing") {
+			t.Error("YAML should contain vibe-pairing header")
 		}
 	})
 
@@ -182,14 +182,14 @@ rules:
 	})
 
 	t.Run("adds_vide_proxy", func(t *testing.T) {
-		if !strings.Contains(mergedStr, "vide-friend-node") {
-			t.Error("should add vide-friend-node proxy")
+		if !strings.Contains(mergedStr, "vibe-friend-node") {
+			t.Error("should add vibe-friend-node proxy")
 		}
 	})
 
 	t.Run("adds_vide_group", func(t *testing.T) {
-		if !strings.Contains(mergedStr, "Vide-Pairing") {
-			t.Error("should add Vide-Pairing proxy-group")
+		if !strings.Contains(mergedStr, "vibe-pairing") {
+			t.Error("should add vibe-pairing proxy-group")
 		}
 	})
 

@@ -13,8 +13,8 @@ func TestDefaultFakeIPConfig(t *testing.T) {
 	if cfg.IPv4Range != "198.18.0.0/15" {
 		t.Errorf("IPv4Range: got %s, want 198.18.0.0/15", cfg.IPv4Range)
 	}
-	if cfg.ProxyTag != "vide-private" {
-		t.Errorf("ProxyTag: got %s, want vide-private", cfg.ProxyTag)
+	if cfg.ProxyTag != "vibe-private" {
+		t.Errorf("ProxyTag: got %s, want vibe-private", cfg.ProxyTag)
 	}
 }
 
@@ -46,8 +46,8 @@ func TestBuildDNSServers(t *testing.T) {
 		for _, s := range servers {
 			if s["tag"] == "dns-remote" {
 				found = true
-				if s["detour"] != "vide-private" {
-					t.Errorf("remote DNS detour should be 'vide-private', got: %v", s["detour"])
+				if s["detour"] != "vibe-private" {
+					t.Errorf("remote DNS detour should be 'vibe-private', got: %v", s["detour"])
 				}
 			}
 		}

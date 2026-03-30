@@ -15,11 +15,9 @@ import (
 
 // AuditResult holds the complete security audit result.
 type AuditResult struct {
-	// Overall pass/fail
-	Ready    bool   `json:"ready"`
-	Summary  string `json:"summary"`
+	Ready   bool   `json:"ready"`
+	Summary string `json:"summary"`
 
-	// Individual checks
 	IPCheck       IPCheckResult       `json:"ip_check"`
 	DNSCheck      DNSCheckResult      `json:"dns_check"`
 	WebRTCCheck   WebRTCCheckResult   `json:"webrtc_check"`
@@ -27,11 +25,10 @@ type AuditResult struct {
 	IPv6Check     IPv6CheckResult     `json:"ipv6_check"`
 }
 
-// IPCheckResult verifies the IP is residential, not datacenter.
 type IPCheckResult struct {
 	Pass    bool   `json:"pass"`
 	IP      string `json:"ip"`
-	Type    string `json:"type"`    // "isp" (residential) or "hosting" (datacenter)
+	Type    string `json:"type"`
 	ISP     string `json:"isp"`
 	Country string `json:"country"`
 	City    string `json:"city"`
@@ -39,15 +36,13 @@ type IPCheckResult struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
-// DNSCheckResult verifies no DNS leakage to corporate network.
 type DNSCheckResult struct {
 	Pass       bool     `json:"pass"`
 	DNSServers []string `json:"dns_servers"`
-	LeakedDNS  []string `json:"leaked_dns,omitempty"` // Internal DNS found
+	LeakedDNS  []string `json:"leaked_dns,omitempty"`
 	Reason     string   `json:"reason,omitempty"`
 }
 
-// WebRTCCheckResult checks for WebRTC leak risk.
 type WebRTCCheckResult struct {
 	Pass             bool     `json:"pass"`
 	BrowsersDetected []string `json:"browsers_detected,omitempty"`
@@ -55,7 +50,6 @@ type WebRTCCheckResult struct {
 	Guidance         string   `json:"guidance,omitempty"`
 }
 
-// TimezoneCheckResult checks timezone / language vs IP geo.
 type TimezoneCheckResult struct {
 	Pass           bool   `json:"pass"`
 	SystemTimezone string `json:"system_timezone"`
@@ -65,14 +59,12 @@ type TimezoneCheckResult struct {
 	Warning        string `json:"warning,omitempty"`
 }
 
-// IPv6CheckResult verifies IPv6 is blocked.
 type IPv6CheckResult struct {
 	Pass   bool   `json:"pass"`
 	HasV6  bool   `json:"has_ipv6"`
 	Reason string `json:"reason,omitempty"`
 }
 
-// corporateDNSPrefixes are private IP ranges used by corporate DNS.
 var corporateDNSPrefixes = []string{
 	"10.", "172.16.", "172.17.", "172.18.", "172.19.",
 	"172.20.", "172.21.", "172.22.", "172.23.", "172.24.",
@@ -80,58 +72,39 @@ var corporateDNSPrefixes = []string{
 	"172.30.", "172.31.", "192.168.",
 }
 
-// countryToTimezone maps IP country codes to expected timezone prefixes.
 var countryToTimezone = map[string][]string{
 	"JP": {"Asia/Tokyo", "JST", "Japan"},
 	"US": {"America/", "US/", "EST", "CST", "MST", "PST", "EDT", "CDT", "MDT", "PDT"},
 	"KR": {"Asia/Seoul", "KST"},
 	"SG": {"Asia/Singapore", "SGT"},
 	"HK": {"Asia/Hong_Kong", "HKT"},
-	"TW": {"Asia/Taipei", "CST"},
+	"TW": {"Asia/Taipei"},
 	"GB": {"Europe/London", "GMT", "BST"},
 	"DE": {"Europe/Berlin", "CET", "CEST"},
 	"AU": {"Australia/", "AEST", "AEDT"},
 	"CA": {"America/Toronto", "America/Vancouver", "EST", "PST"},
 }
 
-// RunFullAudit performs a complete security audit.
 func RunFullAudit() *AuditResult {
 	result := &AuditResult{}
-
-	// 1. IP type check
 	result.IPCheck = checkIPType()
-
-	// 2. DNS leak check
 	result.DNSCheck = checkDNSLeak()
-
-	// 3. WebRTC risk check
 	result.WebRTCCheck = checkWebRTCRisk()
-
-	// 4. Timezone/fingerprint consistency
 	result.TimezoneCheck = checkTimezoneConsistency(result.IPCheck.Country)
-
-	// 5. IPv6 leak check
 	result.IPv6Check = checkIPv6Leak()
 
-	// Overall assessment
-	allPass := result.IPCheck.Pass &&
-		result.DNSCheck.Pass &&
-		result.IPv6Check.Pass
-	// WebRTC and Timezone are warnings, not blockers
+	allPass := result.IPCheck.Pass && result.DNSCheck.Pass && result.IPv6Check.Pass
 	result.Ready = allPass
 	if allPass {
-		result.Summary = "Ready for Claude Code"
+		result.Summary = "Ready"
 	} else {
-		result.Summary = "NOT ready — fix failed checks before connecting"
+		result.Summary = "NOT ready - fix failed checks"
 	}
-
 	return result
 }
 
-// checkIPType queries ipinfo.io to determine if the IP is residential or datacenter.
 func checkIPType() IPCheckResult {
 	result := IPCheckResult{}
-
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Get("https://ipinfo.io/json")
 	if err != nil {
@@ -157,10 +130,7 @@ func checkIPType() IPCheckResult {
 	result.Country, _ = data["country"].(string)
 	result.City, _ = data["city"].(string)
 
-	// Determine IP type from ASN organization
 	orgLower := strings.ToLower(result.ISP)
-
-	// Known datacenter / hosting ASN keywords
 	dcKeywords := []string{
 		"amazon", "aws", "google cloud", "microsoft azure", "digitalocean",
 		"linode", "vultr", "ovh", "hetzner", "cloudflare", "zenlayer",
@@ -180,24 +150,19 @@ func checkIPType() IPCheckResult {
 	if isDatacenter {
 		result.Type = "hosting"
 		result.Pass = false
-		result.Reason = "❌ Datacenter/Hosting IP detected — Claude Code WILL flag this"
+		result.Reason = "Datacenter/Hosting IP detected - will be flagged"
 	} else {
 		result.Type = "isp"
 		result.Pass = true
 	}
-
 	return result
 }
 
-// checkDNSLeak detects if DNS queries could leak to corporate internal DNS.
 func checkDNSLeak() DNSCheckResult {
 	result := DNSCheckResult{Pass: true}
-
-	// Get system DNS servers
 	dnsServers := getSystemDNSServers()
 	result.DNSServers = dnsServers
 
-	// Check for corporate/internal DNS addresses
 	for _, dns := range dnsServers {
 		if isCorporateDNS(dns) {
 			result.LeakedDNS = append(result.LeakedDNS, dns)
@@ -206,13 +171,11 @@ func checkDNSLeak() DNSCheckResult {
 
 	if len(result.LeakedDNS) > 0 {
 		result.Pass = false
-		result.Reason = fmt.Sprintf("⚠️ Corporate DNS detected: %v — enable Fake-IP to prevent leakage", result.LeakedDNS)
+		result.Reason = fmt.Sprintf("Corporate DNS detected: %v - enable Fake-IP", result.LeakedDNS)
 	}
-
 	return result
 }
 
-// isCorporateDNS checks if a DNS server address is a private/corporate IP.
 func isCorporateDNS(dns string) bool {
 	for _, prefix := range corporateDNSPrefixes {
 		if strings.HasPrefix(dns, prefix) {
@@ -222,15 +185,12 @@ func isCorporateDNS(dns string) bool {
 	return false
 }
 
-// IsCorporateDNS is the exported version for testing.
 func IsCorporateDNS(dns string) bool {
 	return isCorporateDNS(dns)
 }
 
-// getSystemDNSServers retrieves the system's configured DNS servers.
 func getSystemDNSServers() []string {
 	var servers []string
-
 	switch runtime.GOOS {
 	case "windows":
 		cmd := exec.Command("powershell", "-Command",
@@ -245,7 +205,6 @@ func getSystemDNSServers() []string {
 			}
 		}
 	default:
-		// Linux/macOS: parse /etc/resolv.conf
 		data, err := os.ReadFile("/etc/resolv.conf")
 		if err == nil {
 			for _, line := range strings.Split(string(data), "\n") {
@@ -259,30 +218,24 @@ func getSystemDNSServers() []string {
 			}
 		}
 	}
-
 	return servers
 }
 
-// checkWebRTCRisk detects installed browsers and warns about WebRTC leaks.
 func checkWebRTCRisk() WebRTCCheckResult {
 	result := WebRTCCheckResult{Pass: true}
-
 	browsers := detectBrowsers()
 	result.BrowsersDetected = browsers
 
 	if len(browsers) > 0 {
-		result.Pass = false // Warning level - not a hard fail
-		result.Warning = fmt.Sprintf("Browsers detected: %s — WebRTC may leak your real IP", strings.Join(browsers, ", "))
-		result.Guidance = "Use 'vide browser' to launch a WebRTC-safe browser session, or install the 'WebRTC Leak Prevent' extension"
+		result.Pass = false
+		result.Warning = fmt.Sprintf("Browsers detected: %s - WebRTC may leak real IP", strings.Join(browsers, ", "))
+		result.Guidance = "Use 'vibe browser' to launch a WebRTC-safe session"
 	}
-
 	return result
 }
 
-// detectBrowsers checks for installed browsers on the system.
 func detectBrowsers() []string {
 	var found []string
-
 	if runtime.GOOS != "windows" {
 		return found
 	}
@@ -309,17 +262,12 @@ func detectBrowsers() []string {
 			}
 		}
 	}
-
 	return found
 }
 
-// checkTimezoneConsistency verifies system timezone matches IP geolocation.
 func checkTimezoneConsistency(ipCountry string) TimezoneCheckResult {
-	result := TimezoneCheckResult{
-		IPCountry: ipCountry,
-	}
+	result := TimezoneCheckResult{IPCountry: ipCountry}
 
-	// Get system timezone
 	zone, _ := time.Now().Zone()
 	loc := time.Now().Location().String()
 	result.SystemTimezone = loc
@@ -327,19 +275,16 @@ func checkTimezoneConsistency(ipCountry string) TimezoneCheckResult {
 		result.SystemTimezone = zone
 	}
 
-	// Get system language
 	result.SystemLanguage = getSystemLanguage()
 
 	if ipCountry == "" {
-		result.Warning = "Could not determine IP country for timezone comparison"
-		result.Pass = true // Can't verify, pass by default
+		result.Pass = true
 		return result
 	}
 
-	// Check if timezone matches expected for the country
 	expectedTZs, exists := countryToTimezone[ipCountry]
 	if !exists {
-		result.Pass = true // Unknown country, skip check
+		result.Pass = true
 		return result
 	}
 
@@ -355,17 +300,15 @@ func checkTimezoneConsistency(ipCountry string) TimezoneCheckResult {
 	if !matched {
 		result.Pass = false
 		result.Warning = fmt.Sprintf(
-			"⚠️ Timezone mismatch: system=%s, expected=%s for %s — use 'vide fix-tz %s' to align",
+			"Timezone mismatch: system=%s, expected=%s for %s - use 'vibe fix-tz %s'",
 			result.SystemTimezone, result.ExpectedTZ, ipCountry, ipCountry,
 		)
 	} else {
 		result.Pass = true
 	}
-
 	return result
 }
 
-// getSystemLanguage returns the system's display language.
 func getSystemLanguage() string {
 	if runtime.GOOS == "windows" {
 		cmd := exec.Command("powershell", "-Command", "(Get-Culture).Name")
@@ -374,8 +317,6 @@ func getSystemLanguage() string {
 			return strings.TrimSpace(string(output))
 		}
 	}
-
-	// Unix: check LANG environment variable
 	lang := os.Getenv("LANG")
 	if lang != "" {
 		return lang
@@ -383,26 +324,21 @@ func getSystemLanguage() string {
 	return os.Getenv("LANGUAGE")
 }
 
-// checkIPv6Leak checks if IPv6 connectivity exists (potential leak).
 func checkIPv6Leak() IPv6CheckResult {
 	result := IPv6CheckResult{}
-
-	// Try to connect to an IPv6-only address
 	conn, err := net.DialTimeout("tcp6", "[2001:4860:4860::8888]:53", 3*time.Second)
 	if err == nil {
 		conn.Close()
 		result.HasV6 = true
 		result.Pass = false
-		result.Reason = "❌ IPv6 connectivity detected — traffic may bypass tunnel and leak real IP"
+		result.Reason = "IPv6 connectivity detected - traffic may bypass tunnel"
 	} else {
 		result.HasV6 = false
 		result.Pass = true
 	}
-
 	return result
 }
 
-// IsIPResidential checks if an IP organization string indicates residential/ISP.
 func IsIPResidential(org string) bool {
 	orgLower := strings.ToLower(org)
 	dcKeywords := []string{
@@ -420,11 +356,10 @@ func IsIPResidential(org string) bool {
 	return true
 }
 
-// IsTimezoneMatch checks if a timezone string matches a country.
 func IsTimezoneMatch(tz string, country string) bool {
 	expectedTZs, exists := countryToTimezone[country]
 	if !exists {
-		return true // Unknown, assume ok
+		return true
 	}
 	for _, etz := range expectedTZs {
 		if strings.Contains(tz, etz) {

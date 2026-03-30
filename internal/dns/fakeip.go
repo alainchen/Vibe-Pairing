@@ -27,7 +27,7 @@ func DefaultFakeIPConfig() *FakeIPConfig {
 		IPv4Range: "198.18.0.0/15",
 		IPv6Range: "fc00::/18",
 		RemoteDNS: "https://8.8.8.8/dns-query",
-		ProxyTag:  "vide-private",
+		ProxyTag:  "vibe-private",
 	}
 }
 

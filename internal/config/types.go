@@ -29,7 +29,7 @@ type VideLink struct {
 	PortHopping string `json:"port_hopping,omitempty" yaml:"port_hopping,omitempty"`
 }
 
-// UserConfig represents the user's local configuration for Vide-Pairing.
+// UserConfig represents the user's local configuration for vibe-pairing.
 type UserConfig struct {
 	// The VideLink for the private proxy (L2 layer)
 	PrivateNode VideLink `json:"private_node" yaml:"private_node"`
@@ -77,7 +77,7 @@ type TUNConfig struct {
 
 // videLinkEncryptionKey is the default key for VideLink encoding.
 // In production, this should be derived from a user-provided passphrase.
-var videLinkEncryptionKey = []byte("vide-pairing-key-32bytes-long!!!")
+var videLinkEncryptionKey = []byte("vibe-pairing-key-32bytes-long!!!")
 
 // EncodeVideLink encrypts and encodes a VideLink into a shareable string.
 func EncodeVideLink(link *VideLink) (string, error) {

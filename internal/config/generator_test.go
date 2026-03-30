@@ -58,12 +58,12 @@ func TestGenerateJSON_ValidConfig(t *testing.T) {
 	t.Run("detour_chain_exists", func(t *testing.T) {
 		// The critical nesting logic: Hysteria2 outbound must detour through company-gateway
 		if !strings.Contains(jsonStr, `"detour": "company-gateway"`) {
-			t.Error("missing detour chain: vide-private should detour through company-gateway")
+			t.Error("missing detour chain: vibe-private should detour through company-gateway")
 		}
 	})
 
 	t.Run("outbound_tags_present", func(t *testing.T) {
-		requiredTags := []string{"vide-private", "company-gateway", "direct-out", "block-out", "dns-out"}
+		requiredTags := []string{"vibe-private", "company-gateway", "direct-out", "block-out", "dns-out"}
 		for _, tag := range requiredTags {
 			if !strings.Contains(jsonStr, `"tag": "`+tag+`"`) {
 				t.Errorf("missing outbound tag: %s", tag)

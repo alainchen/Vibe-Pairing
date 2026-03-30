@@ -7,7 +7,7 @@ import (
 )
 
 // ClashConfig represents the Clash/Mihomo YAML configuration sections
-// that Vide-Pairing injects into an existing Clash config.
+// that vibe-pairing injects into an existing Clash config.
 type ClashConfig struct {
 	// Proxy definitions to add
 	Proxies []map[string]interface{} `yaml:"proxies"`
@@ -23,11 +23,11 @@ type ClashConfig struct {
 // that can be merged into an existing Clash configuration.
 //
 // Architecture:
-//   App -> Clash(vide-pairing group) -> L1(Company/Home) -> Hysteria2(Friend) -> Internet
+//   App -> Clash(vibe-pairing group) -> L1(Company/Home) -> Hysteria2(Friend) -> Internet
 //
 // For home users with Clash, this adds:
 //   - A Hysteria2 proxy entry pointing to friend's server
-//   - A proxy-group "Vide-Pairing" with the nested chain
+//   - A proxy-group "vibe-pairing" with the nested chain
 //   - Process/domain rules for selective routing
 func GenerateClashConfig(cfg *UserConfig) (*ClashConfig, error) {
 	if cfg == nil {
@@ -59,7 +59,7 @@ func GenerateClashYAML(cfg *UserConfig) ([]byte, error) {
 	}
 
 	header := []byte("# ============================================\n" +
-		"# Vide-Pairing: Clash/Mihomo Config Snippet\n" +
+		"# vibe-pairing: Clash/Mihomo Config Snippet\n" +
 		"# Merge this into your existing Clash config\n" +
 		"# ============================================\n\n")
 
@@ -67,7 +67,7 @@ func GenerateClashYAML(cfg *UserConfig) ([]byte, error) {
 }
 
 // MergeIntoClashConfig reads an existing Clash YAML config, injects
-// Vide-Pairing proxy/rules, and returns the merged result.
+// vibe-pairing proxy/rules, and returns the merged result.
 func MergeIntoClashConfig(existingYAML []byte, cfg *UserConfig) ([]byte, error) {
 	// Parse existing config
 	var existing map[string]interface{}
@@ -87,14 +87,14 @@ func MergeIntoClashConfig(existingYAML []byte, cfg *UserConfig) ([]byte, error) 
 	}
 	existing["proxies"] = existingProxies
 
-	// Merge proxy-groups: add Vide-Pairing group
+	// Merge proxy-groups: add vibe-pairing group
 	existingGroups, _ := existing["proxy-groups"].([]interface{})
 	for _, g := range videCfg.ProxyGroups {
 		existingGroups = append(existingGroups, g)
 	}
 	existing["proxy-groups"] = existingGroups
 
-	// Prepend rules (Vide-Pairing rules take priority)
+	// Prepend rules (vibe-pairing rules take priority)
 	existingRules, _ := existing["rules"].([]interface{})
 	var mergedRules []interface{}
 	for _, r := range videCfg.Rules {
@@ -108,7 +108,7 @@ func MergeIntoClashConfig(existingYAML []byte, cfg *UserConfig) ([]byte, error) 
 		return nil, fmt.Errorf("marshal merged config: %w", err)
 	}
 
-	header := []byte("# Merged by Vide-Pairing\n\n")
+	header := []byte("# Merged by vibe-pairing\n\n")
 	return append(header, result...), nil
 }
 
@@ -119,7 +119,7 @@ func buildClashProxies(cfg *UserConfig) []map[string]interface{} {
 
 	// Hysteria2 proxy to friend's server
 	hy2 := map[string]interface{}{
-		"name":             "vide-friend-node",
+		"name":             "vibe-friend-node",
 		"type":             "hysteria2",
 		"server":           node.Server,
 		"port":             node.Port,
@@ -141,9 +141,9 @@ func buildClashProxies(cfg *UserConfig) []map[string]interface{} {
 func buildClashProxyGroups(cfg *UserConfig) []map[string]interface{} {
 	groups := []map[string]interface{}{
 		{
-			"name":    "Vide-Pairing",
+			"name":    "vibe-pairing",
 			"type":    "select",
-			"proxies": []string{"vide-friend-node", "DIRECT"},
+			"proxies": []string{"vibe-friend-node", "DIRECT"},
 		},
 	}
 
@@ -156,7 +156,7 @@ func buildClashRules(cfg *UserConfig) []string {
 
 	// Process-based rules (Mihomo/Clash.Meta feature)
 	for _, proc := range cfg.Routing.ProxyProcesses {
-		rules = append(rules, fmt.Sprintf("PROCESS-NAME,%s,Vide-Pairing", proc))
+		rules = append(rules, fmt.Sprintf("PROCESS-NAME,%s,vibe-pairing", proc))
 	}
 
 	// Direct process rules
@@ -166,7 +166,7 @@ func buildClashRules(cfg *UserConfig) []string {
 
 	// Domain rules
 	for _, domain := range cfg.Routing.ProxyDomains {
-		rules = append(rules, fmt.Sprintf("DOMAIN-SUFFIX,%s,Vide-Pairing", domain))
+		rules = append(rules, fmt.Sprintf("DOMAIN-SUFFIX,%s,vibe-pairing", domain))
 	}
 
 	for _, domain := range cfg.Routing.DirectDomains {

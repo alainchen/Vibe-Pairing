@@ -2,7 +2,7 @@ version: '3.9'
 services:
   hysteria:
     image: tobyxdd/hysteria:latest
-    container_name: vide-receiver
+    container_name: vibe-receiver
     restart: unless-stopped
     network_mode: host
     volumes:

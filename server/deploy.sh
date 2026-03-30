@@ -1,5 +1,5 @@
 #!/bin/bash
-# Vide-Pairing Server Deployment Script
+# vibe-pairing Server Deployment Script
 # Usage: chmod +x deploy.sh && ./deploy.sh
 set -euo pipefail
 
@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CERT_DIR="$SCRIPT_DIR/certs"
 CONFIG_FILE="$SCRIPT_DIR/server.yaml"
 
-echo "🚀 Vide-Pairing Server Deployer"
+echo "🚀 vibe-pairing Server Deployer"
 echo "================================"
 echo ""
 
@@ -23,7 +23,7 @@ else
         -out "$CERT_DIR/server.crt" \
         -days 3650 -nodes \
         -subj "/CN=www.microsoft.com"
-    echo "   ✅ Certificate generated (10-year validity)"
+    echo "   �?Certificate generated (10-year validity)"
 fi
 echo ""
 
@@ -33,7 +33,7 @@ if [[ "$CURRENT_PW" == "CHANGE_ME_TO_A_STRONG_PASSWORD" ]]; then
     echo "🔑 Step 2: Generating random password..."
     NEW_PW=$(openssl rand -base64 24)
     sed -i "s/CHANGE_ME_TO_A_STRONG_PASSWORD/$NEW_PW/" "$CONFIG_FILE"
-    echo "   ✅ Password set to: $NEW_PW"
+    echo "   �?Password set to: $NEW_PW"
     echo "   ⚠️  Save this password! You won't see it again."
 else
     NEW_PW="$CURRENT_PW"
@@ -46,12 +46,12 @@ echo "🔥 Step 3: Opening firewall port 443 (TCP+UDP)..."
 if command -v ufw &> /dev/null; then
     ufw allow 443/tcp
     ufw allow 443/udp
-    echo "   ✅ ufw rules added"
+    echo "   �?ufw rules added"
 elif command -v firewall-cmd &> /dev/null; then
     firewall-cmd --permanent --add-port=443/tcp
     firewall-cmd --permanent --add-port=443/udp
     firewall-cmd --reload
-    echo "   ✅ firewalld rules added"
+    echo "   �?firewalld rules added"
 else
     echo "   ⚠️  No firewall manager found. Please manually open port 443."
 fi
@@ -66,10 +66,10 @@ if command -v docker-compose &> /dev/null; then
 elif docker compose version &> /dev/null; then
     docker compose up -d
 else
-    echo "   ❌ Docker Compose not found. Please install Docker first."
+    echo "   �?Docker Compose not found. Please install Docker first."
     exit 1
 fi
-echo "   ✅ Container started"
+echo "   �?Container started"
 echo ""
 
 # --- Step 5: Get server IP and generate VideLink info ---
@@ -87,7 +87,7 @@ echo "Protocol:     hysteria2"
 echo "SNI:          www.microsoft.com"
 echo ""
 echo "To connect, run on client:"
-echo "  vide link encode --server $SERVER_IP --port 443 --password \"$NEW_PW\""
+echo "  vibe link encode --server $SERVER_IP --port 443 --password \"$NEW_PW\""
 echo ""
 echo "Or add to your config.yaml:"
 echo "  private_node:"
