@@ -1,31 +1,63 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import { ref } from 'vue'
+import Dashboard from './views/Dashboard.vue'
+import Security from './views/Security.vue'
+import Config from './views/Config.vue'
+import Logs from './views/Logs.vue'
+import Settings from './views/Settings.vue'
+
+const currentPage = ref('dashboard')
+const connected = ref(false)
+
+const pages = [
+  { id: 'dashboard', icon: '⊞', label: 'Dashboard' },
+  { id: 'security', icon: '⛨', label: 'Security' },
+  { id: 'config', icon: '⚙', label: 'Config' },
+  { id: 'logs', icon: '☰', label: 'Logs' },
+  { id: 'settings', icon: '◎', label: 'Settings' },
+]
 </script>
 
 <template>
-  <div class="container">
-    <div>
-      <a data-wml-openURL="https://wails.io">
-        <img src="/wails.png" class="logo" alt="Wails logo"/>
-      </a>
-      <a data-wml-openURL="https://vuejs.org/">
-        <img src="/vue.svg" class="logo vue" alt="Vue logo"/>
-      </a>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <div class="sidebar-logo">VP</div>
+      <button
+        v-for="page in pages"
+        :key="page.id"
+        class="nav-item"
+        :class="{ active: currentPage === page.id }"
+        :title="page.label"
+        @click="currentPage = page.id"
+      >
+        {{ page.icon }}
+      </button>
+    </nav>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="header">
+        <span class="header-title">Vibe-Pairing</span>
+        <div class="header-status">
+          <span :class="['status-dot', connected ? 'connected' : 'disconnected']"></span>
+          <span>{{ connected ? 'Connected' : 'Disconnected' }}</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <Dashboard v-if="currentPage === 'dashboard'" v-model:connected="connected" />
+        <Security v-else-if="currentPage === 'security'" />
+        <Config v-else-if="currentPage === 'config'" />
+        <Logs v-else-if="currentPage === 'logs'" />
+        <Settings v-else-if="currentPage === 'settings'" />
+      </main>
+
+      <footer class="status-bar">
+        <span>Vibe-Pairing v0.3.0</span>
+        <span>|</span>
+        <span>{{ connected ? '● Online' : '○ Offline' }}</span>
+      </footer>
     </div>
-    <HelloWorld msg="Wails + Vue" />
   </div>
 </template>
-
-<style scoped>
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #e80000aa);
-}
-.logo.vue:hover {
-  filter: drop-shadow(0 0 2em #42b883aa);
-}
-</style>

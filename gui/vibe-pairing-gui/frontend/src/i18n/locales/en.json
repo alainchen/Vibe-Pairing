@@ -1,0 +1,69 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "security": "Security",
+    "config": "Config",
+    "logs": "Logs",
+    "settings": "Settings"
+  },
+  "connection": {
+    "connected": "Connected",
+    "disconnected": "Not Connected",
+    "connecting": "Connecting...",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "ip": "IP Address",
+    "isp": "ISP",
+    "rtt": "RTT",
+    "uptime": "Uptime"
+  },
+  "audit": {
+    "title": "Security Audit",
+    "run": "Run Check",
+    "ip_type": "IP Type",
+    "dns_leak": "DNS Leak",
+    "webrtc": "WebRTC",
+    "timezone": "Timezone",
+    "ipv6": "IPv6 Leak",
+    "pass": "PASS",
+    "fail": "FAIL",
+    "warn": "WARN",
+    "ready": "Ready",
+    "not_ready": "NOT Ready"
+  },
+  "killswitch": {
+    "title": "Kill Switch",
+    "armed": "Armed",
+    "disarmed": "Disarmed",
+    "tripped": "TRIPPED"
+  },
+  "config": {
+    "title": "Configuration",
+    "server": "Server",
+    "port": "Port",
+    "password": "Password",
+    "sni": "SNI",
+    "save": "Save",
+    "test": "Test Connection",
+    "import": "Import VideLink",
+    "profile": "Profile"
+  },
+  "logs": {
+    "title": "Logs",
+    "clear": "Clear",
+    "filter": "Filter",
+    "all": "All"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "dark": "Dark",
+    "light": "Light",
+    "auto_connect": "Auto-connect on startup",
+    "check_interval": "Check interval (seconds)",
+    "max_failures": "Max failures",
+    "about": "About",
+    "version": "Version"
+  }
+}

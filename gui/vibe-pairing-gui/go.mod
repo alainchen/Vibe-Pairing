@@ -1,8 +1,13 @@
-module changeme
+module github.com/AlainChen/vibe-pairing/gui
 
-go 1.25
+go 1.26.1
 
-require github.com/wailsapp/wails/v3 v3.0.0-alpha.74
+require (
+	github.com/AlainChen/vibe-pairing v0.0.0
+	github.com/wailsapp/wails/v3 v3.0.0-alpha.74
+)
+
+replace github.com/AlainChen/vibe-pairing => ../..
 
 require (
 	dario.cat/mergo v1.0.2 // indirect

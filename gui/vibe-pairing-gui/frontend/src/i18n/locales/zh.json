@@ -1,0 +1,69 @@
+{
+  "nav": {
+    "dashboard": "仪表盘",
+    "security": "安全审计",
+    "config": "配置",
+    "logs": "日志",
+    "settings": "设置"
+  },
+  "connection": {
+    "connected": "已连接",
+    "disconnected": "未连接",
+    "connecting": "连接中...",
+    "connect": "连接",
+    "disconnect": "断开",
+    "ip": "IP 地址",
+    "isp": "运营商",
+    "rtt": "延迟",
+    "uptime": "运行时间"
+  },
+  "audit": {
+    "title": "安全审计",
+    "run": "开始检测",
+    "ip_type": "IP 类型",
+    "dns_leak": "DNS 泄露",
+    "webrtc": "WebRTC",
+    "timezone": "时区匹配",
+    "ipv6": "IPv6 泄露",
+    "pass": "通过",
+    "fail": "未通过",
+    "warn": "警告",
+    "ready": "就绪",
+    "not_ready": "未就绪"
+  },
+  "killswitch": {
+    "title": "紧急开关",
+    "armed": "已启用",
+    "disarmed": "已禁用",
+    "tripped": "已触发"
+  },
+  "config": {
+    "title": "配置管理",
+    "server": "服务器",
+    "port": "端口",
+    "password": "密码",
+    "sni": "SNI",
+    "save": "保存",
+    "test": "测试连接",
+    "import": "导入 VideLink",
+    "profile": "配置文件"
+  },
+  "logs": {
+    "title": "日志",
+    "clear": "清空",
+    "filter": "筛选",
+    "all": "全部"
+  },
+  "settings": {
+    "title": "设置",
+    "language": "语言",
+    "theme": "主题",
+    "dark": "深色",
+    "light": "浅色",
+    "auto_connect": "启动时自动连接",
+    "check_interval": "检测间隔（秒）",
+    "max_failures": "最大失败次数",
+    "about": "关于",
+    "version": "版本"
+  }
+}

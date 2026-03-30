@@ -1,46 +1,49 @@
-# vibe-pairing: 用户配置文件示例
-# 此文件定义了嵌套代理的全部参�?
-# 私有节点配置 (L2 �? 朋友家服务器)
-private_node:
-  server: "203.0.113.50"       # 朋友家服务器 IP
-  port: 443                     # 服务端口
-  password: "your-secret-pw"    # 认证密码
-  protocol: "hysteria2"         # 协议 (hysteria2 / tuic)
-  sni: "www.microsoft.com"      # SNI 伪装域名 (流量看起来像访问微软)
-  insecure: true                # 允许自签证书
-  # port_hopping: "20000-40000" # 端口跳跃 (可�? 绕过防火墙长连接审计)
+# vibe-pairing: Example Configuration
+# This file defines all parameters for the nested proxy setup.
 
-# 路由配置: 决定哪些流量走代�?routing:
-  default_action: "proxy"       # 默认行为: proxy (全局代理) �?direct (全局直连)
-  block_ipv6: true              # 阻断 IPv6 防止泄露 (强烈推荐)
-  
-  # 进程级分�? 只有这些进程走私有代�?  proxy_processes:
+# Private Node (L2 Layer - Remote residential proxy server)
+private_node:
+  server: "203.0.113.50"        # Remote server IP address
+  port: 443                      # Server port
+  password: "your-secret-pw"     # Authentication password
+  protocol: "hysteria2"          # Protocol (hysteria2 / tuic)
+  sni: "www.microsoft.com"       # SNI masquerade domain (traffic looks like Microsoft)
+  insecure: true                 # Allow self-signed certificates
+  # port_hopping: "20000-40000"  # Port hopping range (optional, bypass long-connection audits)
+
+# Routing Configuration: determines which traffic goes through the proxy
+routing:
+  default_action: "proxy"        # Default: proxy (all traffic) or direct (bypass all)
+  block_ipv6: true               # Block IPv6 to prevent leaks (strongly recommended)
+
+  # Process-level routing: only these processes use the private proxy
+  proxy_processes:
     - "Telegram.exe"
     - "Discord.exe"
     - "chrome.exe"
-  
-  # 这些进程直连 (不经过私有代�?
+
+  # These processes connect directly (bypass private proxy)
   direct_processes:
     - "WeChat.exe"
     - "DingTalk.exe"
-  
-  # 域名分流
+
+  # Domain-level routing
   proxy_domains:
     - "telegram.org"
     - "t.me"
     - "discord.com"
-  
+
   direct_domains:
     - "baidu.com"
     - "qq.com"
 
-# DNS 配置
+# DNS Configuration
 dns:
-  fake_ip: true                    # 启用 Fake-IP 模式 (强烈推荐)
-  fake_ipv4_range: "198.18.0.0/15"  # Fake-IP 地址范围
-  remote_dns: "https://8.8.8.8/dns-query"  # 远端 DNS (通过代理解析)
+  fake_ip: true                     # Enable Fake-IP mode (strongly recommended)
+  fake_ipv4_range: "198.18.0.0/15"  # Fake-IP address range
+  remote_dns: "https://8.8.8.8/dns-query"  # Remote DNS (resolved through proxy)
 
-# TUN 设备配置
+# TUN Device Configuration
 tun:
-  auto_mtu: true                # 自动探测并对�?MTU
-  # mtu: 1400                   # 手动指定 MTU (auto_mtu=false 时使�?
+  auto_mtu: true                 # Auto-detect and align MTU
+  # mtu: 1400                    # Manual MTU override (when auto_mtu=false)

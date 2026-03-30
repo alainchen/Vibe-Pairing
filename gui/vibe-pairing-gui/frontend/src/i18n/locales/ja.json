@@ -1,0 +1,69 @@
+{
+  "nav": {
+    "dashboard": "ダッシュボード",
+    "security": "セキュリティ",
+    "config": "設定",
+    "logs": "ログ",
+    "settings": "環境設定"
+  },
+  "connection": {
+    "connected": "接続済み",
+    "disconnected": "未接続",
+    "connecting": "接続中...",
+    "connect": "接続",
+    "disconnect": "切断",
+    "ip": "IPアドレス",
+    "isp": "ISP",
+    "rtt": "遅延",
+    "uptime": "稼働時間"
+  },
+  "audit": {
+    "title": "セキュリティ監査",
+    "run": "チェック開始",
+    "ip_type": "IPタイプ",
+    "dns_leak": "DNSリーク",
+    "webrtc": "WebRTC",
+    "timezone": "タイムゾーン",
+    "ipv6": "IPv6リーク",
+    "pass": "合格",
+    "fail": "不合格",
+    "warn": "警告",
+    "ready": "準備完了",
+    "not_ready": "未準備"
+  },
+  "killswitch": {
+    "title": "キルスイッチ",
+    "armed": "有効",
+    "disarmed": "無効",
+    "tripped": "発動中"
+  },
+  "config": {
+    "title": "接続設定",
+    "server": "サーバー",
+    "port": "ポート",
+    "password": "パスワード",
+    "sni": "SNI",
+    "save": "保存",
+    "test": "接続テスト",
+    "import": "VideLinkインポート",
+    "profile": "プロファイル"
+  },
+  "logs": {
+    "title": "ログ",
+    "clear": "クリア",
+    "filter": "フィルター",
+    "all": "すべて"
+  },
+  "settings": {
+    "title": "環境設定",
+    "language": "言語",
+    "theme": "テーマ",
+    "dark": "ダーク",
+    "light": "ライト",
+    "auto_connect": "起動時に自動接続",
+    "check_interval": "チェック間隔（秒）",
+    "max_failures": "最大失敗回数",
+    "about": "このアプリについて",
+    "version": "バージョン"
+  }
+}
