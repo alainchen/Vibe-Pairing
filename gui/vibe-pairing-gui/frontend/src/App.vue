@@ -5,6 +5,7 @@ import Security from './views/Security.vue'
 import Config from './views/Config.vue'
 import Logs from './views/Logs.vue'
 import Settings from './views/Settings.vue'
+import Toast from './components/Toast.vue'
 
 const currentPage = ref('dashboard')
 const connected = ref(false)
@@ -53,8 +54,11 @@ const pages = [
         <Settings v-else-if="currentPage === 'settings'" />
       </main>
 
+      <!-- Global Toast Notifications -->
+      <Toast />
+
       <footer class="status-bar">
-        <span>Vibe-Pairing v0.3.0</span>
+        <span>Vibe-Pairing v0.5.0</span>
         <span>|</span>
         <span>{{ connected ? '● Online' : '○ Offline' }}</span>
       </footer>

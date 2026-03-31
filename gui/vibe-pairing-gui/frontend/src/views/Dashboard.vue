@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { GetConnectionStatus, StartTunnel, StopTunnel } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import TrafficChart from '../components/TrafficChart.vue'
 
 const connected = defineModel<boolean>('connected', { default: false })
 const ip = ref('--')
@@ -140,6 +141,9 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- Traffic Chart (visible when connected) -->
+    <TrafficChart v-if="connected" style="margin-top: 16px;" />
 
     <!-- Activity Feed -->
     <div class="card" style="margin-top: 16px;">
