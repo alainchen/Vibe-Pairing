@@ -6,6 +6,46 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * AppSettings represents user preferences.
+ */
+export class AppSettings {
+    "language": string;
+    "theme": string;
+    "auto_connect": boolean;
+    "check_interval": number;
+    "max_failures": number;
+
+    /** Creates a new AppSettings instance. */
+    constructor($$source: Partial<AppSettings> = {}) {
+        if (!("language" in $$source)) {
+            this["language"] = "";
+        }
+        if (!("theme" in $$source)) {
+            this["theme"] = "";
+        }
+        if (!("auto_connect" in $$source)) {
+            this["auto_connect"] = false;
+        }
+        if (!("check_interval" in $$source)) {
+            this["check_interval"] = 0;
+        }
+        if (!("max_failures" in $$source)) {
+            this["max_failures"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AppSettings instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AppSettings {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AppSettings($$parsedSource as Partial<AppSettings>);
+    }
+}
+
+/**
  * AuditItem is a single audit check result.
  */
 export class AuditItem {
@@ -190,6 +230,42 @@ export class KillSwitchInfo {
     static createFrom($$source: any = {}): KillSwitchInfo {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new KillSwitchInfo($$parsedSource as Partial<KillSwitchInfo>);
+    }
+}
+
+/**
+ * NodeConfig represents a simplified server config for the frontend.
+ */
+export class NodeConfig {
+    "server": string;
+    "port": number;
+    "password": string;
+    "sni": string;
+
+    /** Creates a new NodeConfig instance. */
+    constructor($$source: Partial<NodeConfig> = {}) {
+        if (!("server" in $$source)) {
+            this["server"] = "";
+        }
+        if (!("port" in $$source)) {
+            this["port"] = 0;
+        }
+        if (!("password" in $$source)) {
+            this["password"] = "";
+        }
+        if (!("sni" in $$source)) {
+            this["sni"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NodeConfig instance from a string or object.
+     */
+    static createFrom($$source: any = {}): NodeConfig {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new NodeConfig($$parsedSource as Partial<NodeConfig>);
     }
 }
 

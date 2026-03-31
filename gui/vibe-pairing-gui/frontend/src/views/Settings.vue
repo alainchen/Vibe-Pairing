@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { GetSettings, SaveSettings, GetAppInfo, GetKillSwitchStatus } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+
+const { t, locale } = useI18n()
 
 const language = ref('en')
 const theme = ref('dark')
@@ -23,6 +26,7 @@ async function loadSettings() {
   try {
     const settings = await GetSettings()
     language.value = settings.language || 'en'
+    locale.value = language.value // Set i18n locale
     theme.value = settings.theme || 'dark'
     autoConnect.value = settings.auto_connect || false
     checkInterval.value = settings.check_interval || 10
@@ -43,7 +47,7 @@ async function saveSettingsToBackend() {
   if (err) {
     saveStatus.value = '❌ ' + err
   } else {
-    saveStatus.value = '✅ Settings saved'
+    saveStatus.value = '✅ Defaults saved'
     setTimeout(() => { saveStatus.value = null }, 2000)
   }
 }
@@ -51,10 +55,10 @@ async function saveSettingsToBackend() {
 async function loadAppInfo() {
   try {
     const info = await GetAppInfo()
-    appVersion.value = info?.version || '0.4.0'
+    appVersion.value = info?.version || '0.5.0'
     appGo.value = info?.go || '1.26.1'
   } catch (err) {
-    appVersion.value = '0.4.0'
+    appVersion.value = '0.5.0'
   }
 }
 
@@ -69,6 +73,7 @@ async function loadKillSwitchStatus() {
 
 // Auto-save settings on change
 watch([language, theme, autoConnect, checkInterval, maxFailures], () => {
+  locale.value = language.value // Instantly switch UI language
   saveSettingsToBackend()
 }, { deep: true })
 
@@ -82,16 +87,16 @@ onMounted(() => {
 <template>
   <div class="fade-enter">
     <div class="page-header">
-      <h1 class="page-title">Settings</h1>
+      <h1 class="page-title">{{ t('settings.title', 'Settings') }}</h1>
     </div>
 
     <!-- General -->
     <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">General</div>
+      <div class="card-title">GENERAL</div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
-          <label class="input-label">Language</label>
+          <label class="input-label">{{ t('settings.language', 'Language') }}</label>
           <select v-model="language" class="input-field">
             <option v-for="lang in languages" :key="lang.value" :value="lang.value">
               {{ lang.label }}
@@ -99,10 +104,10 @@ onMounted(() => {
           </select>
         </div>
         <div>
-          <label class="input-label">Theme</label>
+          <label class="input-label">{{ t('settings.theme', 'Theme') }}</label>
           <select v-model="theme" class="input-field">
-            <option value="dark">Dark</option>
-            <option value="light">Light (coming soon)</option>
+            <option value="dark">{{ t('settings.dark', 'Dark') }}</option>
+            <option value="light">{{ t('settings.light', 'Light') }}</option>
           </select>
         </div>
       </div>
@@ -110,7 +115,7 @@ onMounted(() => {
       <div style="margin-top: 16px; display: flex; align-items: center; gap: 8px;">
         <input type="checkbox" v-model="autoConnect" id="autoConnect" style="accent-color: var(--accent);" />
         <label for="autoConnect" style="font-size: 13px; color: var(--text-secondary); cursor: pointer;">
-          Auto-connect on startup
+          {{ t('settings.auto_connect', 'Auto-connect on startup') }}
         </label>
       </div>
 
@@ -121,20 +126,20 @@ onMounted(() => {
 
     <!-- Kill Switch -->
     <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">Kill Switch</div>
+      <div class="card-title">{{ t('killswitch.title', 'Kill Switch') }}</div>
       <div style="margin-bottom: 12px; font-size: 13px; color: var(--text-secondary);">
-        Status:
+        Status: 
         <span :style="{ color: killSwitchState === 'tripped' ? 'var(--error)' : killSwitchState === 'armed' ? 'var(--success)' : 'var(--text-muted)' }">
-          {{ killSwitchState.toUpperCase() }}
+          {{ t('killswitch.' + killSwitchState, killSwitchState.toUpperCase()) }}
         </span>
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
         <div>
-          <label class="input-label">Check interval (seconds)</label>
+          <label class="input-label">{{ t('settings.check_interval', 'Check interval (seconds)') }}</label>
           <input v-model.number="checkInterval" class="input-field" type="number" min="5" max="60" />
         </div>
         <div>
-          <label class="input-label">Max failures before trip</label>
+          <label class="input-label">{{ t('settings.max_failures', 'Max failures') }}</label>
           <input v-model.number="maxFailures" class="input-field" type="number" min="1" max="10" />
         </div>
       </div>
@@ -142,15 +147,15 @@ onMounted(() => {
 
     <!-- About -->
     <div class="card">
-      <div class="card-title">About</div>
+      <div class="card-title">{{ t('settings.about', 'About') }}</div>
       <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.8;">
-        <div><strong style="color: var(--text-primary);">Vibe-Pairing</strong> v{{ appVersion }}</div>
+        <div><strong style="color: var(--text-primary);">Vibe-Pairing</strong> v0.5.0</div>
         <div>Secure Nested Proxy Tunnel</div>
         <div style="margin-top: 8px; color: var(--text-muted);">
-          github.com/AlainChen/Vibe-Pairing
+           github.com/AlainChen/Vibe-Pairing
         </div>
         <div style="margin-top: 4px; color: var(--text-muted); font-size: 11px;">
-          Wails v3 + Vue3 + Go {{ appGo }} | MIT License
+           Wails v3 + Vue3 + Go {{ appGo }} | MIT License
         </div>
       </div>
     </div>

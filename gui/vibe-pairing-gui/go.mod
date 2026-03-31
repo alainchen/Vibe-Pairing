@@ -5,6 +5,7 @@ go 1.26.1
 require (
 	github.com/AlainChen/vibe-pairing v0.0.0
 	github.com/wailsapp/wails/v3 v3.0.0-alpha.74
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 replace github.com/AlainChen/vibe-pairing => ../..
@@ -49,5 +50,4 @@ require (
 	golang.org/x/sys v0.42.0 // indirect
 	golang.org/x/text v0.33.0 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

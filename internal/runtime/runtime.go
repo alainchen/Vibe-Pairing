@@ -16,6 +16,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/AlainChen/vibe-pairing/internal/sysutil"
 )
 
 const (
@@ -75,6 +77,7 @@ func getSingBoxPath() string {
 // getSingBoxVersion runs sing-box version to get the installed version.
 func getSingBoxVersion(binPath string) string {
 	cmd := exec.Command(binPath, "version")
+	sysutil.HideCmdWindow(cmd)
 	output, err := cmd.Output()
 	if err != nil {
 		return "unknown"
@@ -175,6 +178,7 @@ func extractZip(zipPath, targetPath string) error {
 
 	cmd := exec.Command("powershell", "-Command",
 		fmt.Sprintf("Expand-Archive -Path '%s' -DestinationPath '%s' -Force", zipPath, extractDir))
+	sysutil.HideCmdWindow(cmd)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("extract zip: %w", err)
 	}

@@ -6,7 +6,7 @@ const server = ref('')
 const port = ref(443)
 const password = ref('')
 const sni = ref('www.microsoft.com')
-const videLink = ref('')
+const vibeLink = ref('')
 const showPassword = ref(false)
 const testing = ref(false)
 const testResult = ref<string | null>(null)
@@ -59,9 +59,9 @@ async function testConnection() {
 }
 
 async function importVL() {
-  if (!videLink.value) return
+  if (!vibeLink.value) return
   try {
-    const [node, err] = await ImportVideLink(videLink.value)
+    const [node, err] = await ImportVideLink(vibeLink.value)
     if (err) {
       alert('Import failed: ' + err)
       return
@@ -70,8 +70,8 @@ async function importVL() {
     port.value = node.port
     password.value = node.password
     if (node.sni) sni.value = node.sni
-    videLink.value = ''
-    alert('✅ VideLink imported!')
+    vibeLink.value = ''
+    alert('✅ VibeLink imported!')
   } catch (err) {
     alert('Import error: ' + err)
   }
@@ -84,9 +84,9 @@ async function exportVL() {
       alert('Export failed: ' + err)
       return
     }
-    videLink.value = link
+    vibeLink.value = link
     navigator.clipboard?.writeText(link)
-    alert('✅ VideLink copied to clipboard!')
+    alert('✅ VibeLink copied to clipboard!')
   } catch (err) {
     alert('Export error: ' + err)
   }
@@ -156,15 +156,15 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- VideLink Import/Export -->
+    <!-- VibeLink Import/Export -->
     <div class="card">
-      <div class="card-title">VideLink</div>
+      <div class="card-title">VibeLink</div>
       <div style="display: flex; gap: 10px; margin-bottom: 10px;">
-        <input v-model="videLink" class="input-field" placeholder="vide://..." style="flex: 1;" />
+        <input v-model="vibeLink" class="input-field" placeholder="vibe://..." style="flex: 1;" />
         <button class="btn-secondary" @click="importVL">Import</button>
       </div>
       <button class="btn-secondary" @click="exportVL" style="font-size: 12px;">
-        Export Current Config as VideLink
+        Export Current Config as VibeLink
       </button>
     </div>
   </div>

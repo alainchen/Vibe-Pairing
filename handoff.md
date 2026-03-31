@@ -11,9 +11,9 @@
 ### ✅ Completed
 - **CLI**: 11 commands (`generate`, `probe`, `check`, `health`, `run`, `launch`, `api`, `link`, `browser`, `fix-tz`, `server deploy`)
 - **Config**: sing-box JSON + Clash/Mihomo YAML (validated)
-- **Security**: 5-dim audit + Kill Switch FSM + OS process isolation (Win/Linux)
+- **Security**: 5-dim audit + Kill Switch FSM + OS process isolation (Win/Linux) + **No Console Popups**
 - **Tunnel**: 5-state FSM + exponential backoff auto-retry
-- **GUI**: Wails v3 + Vue3, **all 5 pages wired to real Go IPC** (zero mock data)
+- **GUI**: Wails v3 + Vue3, **all 5 pages wired to real Go IPC** (zero mock data) + **Full `vue-i18n` Multi-language support**
 - **Components**: Toast notifications + TrafficChart sparkline
 - **Server deploy**: Go subcommand (Docker + native + pure Go self-signed cert)
 - **CI**: GitHub Actions (Win/Mac/Linux matrix) — all green
@@ -26,6 +26,7 @@
 ### ❌ Needs Real Server
 - E2E: `vibe launch` full pipeline
 - Claude Code 1-hour stability test (the "ship it" gate)
+- CI/CD: Push pure code, test automated Wails Bitbucket Pipeline.
 
 ## Critical Rules
 1. **sing-box is GPLv3** — NEVER import. External binary only.

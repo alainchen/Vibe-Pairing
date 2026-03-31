@@ -6,9 +6,17 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as main$0 from "../../../../AlainChen/vibe-pairing/gui/models.js";
+
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
+        "tunnel_status_update": $$createType0,
     }));
 }
+
+// Private type creation functions
+const $$createType0 = main$0.ConnectionStatus.createFrom;
 
 configure();

@@ -13,6 +13,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as application$0 from "../../../wailsapp/wails/v3/pkg/application/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -22,6 +26,13 @@ export function CheckHealth(server: string, port: number, sni: string): $Cancell
     return $Call.ByID(3134433625, server, port, sni).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * ExportVideLink encodes current config as a shareable vide:// link.
+ */
+export function ExportVideLink(node: $models.NodeConfig): $CancellablePromise<[string, string]> {
+    return $Call.ByID(2337663953, node);
 }
 
 /**
@@ -59,12 +70,61 @@ export function GetKillSwitchStatus(): $CancellablePromise<$models.KillSwitchInf
 }
 
 /**
+ * GetSettings loads app preferences from disk.
+ */
+export function GetSettings(): $CancellablePromise<$models.AppSettings> {
+    return $Call.ByID(2554697378).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
+ * ImportVideLink decodes a vide:// link and returns the node config.
+ */
+export function ImportVideLink(code: string): $CancellablePromise<[$models.NodeConfig, string]> {
+    return $Call.ByID(4013086970, code).then(($result: any) => {
+        $result[0] = $$createType5($result[0]);
+        return $result;
+    });
+}
+
+/**
+ * LoadConfig reads the saved server config from disk.
+ */
+export function LoadConfig(): $CancellablePromise<$models.NodeConfig> {
+    return $Call.ByID(2822453907).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * RunSecurityAudit executes the full 5-dimension audit.
  */
 export function RunSecurityAudit(): $CancellablePromise<$models.AuditResult> {
     return $Call.ByID(1423736379).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType6($result);
     });
+}
+
+/**
+ * SaveConfig persists the server config to disk.
+ */
+export function SaveConfig(node: $models.NodeConfig): $CancellablePromise<string> {
+    return $Call.ByID(3442292638, node);
+}
+
+/**
+ * SaveSettings persists app preferences to disk.
+ */
+export function SaveSettings(settings: $models.AppSettings): $CancellablePromise<string> {
+    return $Call.ByID(1949631069, settings);
+}
+
+/**
+ * SetWailsApp injects the main application pointer so the service can emit events.
+ */
+export function SetWailsApp(app: application$0.App | null): $CancellablePromise<void> {
+    return $Call.ByID(543693278, app);
 }
 
 /**
@@ -86,4 +146,6 @@ const $$createType0 = $models.HealthResult.createFrom;
 const $$createType1 = $Create.Map($Create.Any, $Create.Any);
 const $$createType2 = $models.ConnectionStatus.createFrom;
 const $$createType3 = $models.KillSwitchInfo.createFrom;
-const $$createType4 = $models.AuditResult.createFrom;
+const $$createType4 = $models.AppSettings.createFrom;
+const $$createType5 = $models.NodeConfig.createFrom;
+const $$createType6 = $models.AuditResult.createFrom;

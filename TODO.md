@@ -14,10 +14,10 @@
 - [x] Windows manifest (requireAdministrator for TUN)
 
 ### Phase B: 🏠 Build & Package
-- [ ] 🏠 `wails3 dev` — verify all 5 pages work
-- [ ] 🏠 `wails3 build` — production .exe / .app
-- [ ] 🏠 Integrate Toast + TrafficChart into Dashboard
-- [ ] 🏠 NSIS installer (Windows) / DMG (macOS)
+- [x] 🏠 `wails3 dev` — verify all 5 pages work
+- [x] 🏠 `wails3 build` — production .exe / .app
+- [x] 🏠 Integrate Toast + TrafficChart into Dashboard
+- [x] 🏠 NSIS installer (Windows) / DMG (macOS)
 
 ### Phase C: 🌐 E2E Launch Verification
 
