@@ -85,15 +85,29 @@ Result: [PASS] Ready
 | `vibe run` | Start sing-box tunnel (auto-downloads binary) |
 | `vibe launch` | One-click: tunnel -> audit -> fix -> launch app |
 | `vibe api` | JSON-RPC server for GUI (stdin/stdout) |
-| `vibe link encode/decode` | Encrypted share codes |
+| `vibe link encode/decode` | Encrypted share codes (VibeLink) |
+
+## GUI Client (v0.5.0)
+
+Vibe-Pairing now features a fully-fledged, cross-platform Native GUI built with **Wails v3 + Vue3**.
+- **No mock data**: 100% wired to the Go backend IPC.
+- **Headless Background**: Zero console popups, invisible execution.
+- **Real-time Metrics**: Live SVG Sparklines and native OS Kill Switch integration.
+- **VibeLink Import/Export**: One-click configuration sharing.
+
+![Client Interface](docs/assets/gui_preview.png)
 
 ## Quick Start
 
 ### 1. Server Deployment (Remote Node)
 
+We employ a "Headless Stealth" architecture with zero public dashboards to prevent fingerprinting. Deploy via the built-in subcommand:
+
 ```bash
-cd server && chmod +x deploy-multi.sh && ./deploy-multi.sh
+# Strongly recommended: Docker mode with Microsoft SNI Masquerade
+vibe server deploy --mode docker --port 443 --password "your-secret-password" --domain "www.microsoft.com"
 ```
+*See the official [Deployment Guide](docs/Deployment_Guide_Multi_OS.md) for NAS, Linux, and Windows specifics.*
 
 ### 2. Client Usage
 
@@ -117,9 +131,9 @@ vibe launch --config my-config.yaml --app browser --country JP
 | --- | --- | --- |
 | Config Engine | [sing-box](https://github.com/SagerNet/sing-box) | Native detour chain proxy, JSON config |
 | Protocol | [Hysteria2](https://v2.hysteria.network/) | QUIC/UDP based, packet loss resistant |
-| Server | Docker + Hysteria2 | One-click deploy, host network mode |
+| Server | Docker + Hysteria2 | Built-in CLI deployment, stealth SNI masquerade |
 | Compatibility | [Mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) | Clash-compatible YAML generation |
-| GUI (WIP) | [Wails v3](https://wails.io) + Vue3 | Go direct binding, no Rust needed, cross-platform |
+| GUI Client | [Wails v3](https://wails.io) + Vue3 | Native binding, cross-platform, multi-language (i18n) |
 
 ## Security Design
 
@@ -141,7 +155,7 @@ internal/
   config/
     generator.go               sing-box config generator
     clash.go                   Clash config generator
-    types.go                   VideLink, UserConfig
+    types.go                   VibeLink, UserConfig
   probe/
     mtu.go                     MTU detection (ICMP + DF binary search)
     outbound.go                Outbound IP detection
