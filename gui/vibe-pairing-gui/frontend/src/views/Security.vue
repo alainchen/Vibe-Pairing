@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { RunSecurityAudit } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 
 interface AuditCheck {
   name: string
@@ -18,30 +19,31 @@ const checks = ref<AuditCheck[]>([
 ])
 const ready = ref<boolean | null>(null)
 
-function runAudit() {
+async function runAudit() {
   loading.value = true
   ready.value = null
 
-  // Simulate sequential checks (will be replaced by Go binding)
-  const results: AuditCheck[] = [
-    { name: 'IP Type', icon: '🌐', status: 'pass', detail: 'Residential ISP (Tokyo, JP)' },
-    { name: 'DNS Leak', icon: '🔍', status: 'pass', detail: 'Clean - no corporate DNS' },
-    { name: 'WebRTC', icon: '📡', status: 'warn', detail: 'Browser detected - use safe browser' },
-    { name: 'Timezone', icon: '🕐', status: 'pass', detail: 'System: Asia/Tokyo | IP: JP' },
-    { name: 'IPv6 Leak', icon: '🔒', status: 'pass', detail: 'IPv6 blocked' },
-  ]
-
-  let i = 0
-  const interval = setInterval(() => {
-    if (i < results.length) {
-      checks.value[i] = results[i]
-      i++
-    } else {
-      clearInterval(interval)
-      loading.value = false
-      ready.value = results.every(c => c.status !== 'fail')
-    }
-  }, 400)
+  try {
+    const res = await RunSecurityAudit()
+    
+    // Convert to UI format mapped by Name
+    let newChecks = [...checks.value]
+    
+    res.checks.forEach(backendCheck => {
+       const idx = newChecks.findIndex(c => c.name === backendCheck.name)
+       if (idx !== -1) {
+           newChecks[idx].status = backendCheck.status as any
+           newChecks[idx].detail = backendCheck.detail
+       }
+    })
+    
+    checks.value = newChecks
+    ready.value = res.ready
+  } catch(err) {
+    console.error("Audit error:", err)
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 

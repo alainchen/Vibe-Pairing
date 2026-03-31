@@ -1,0 +1,38 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  build:cli:
+    summary: Build the CLI core application
+    desc: Compiles the vibe binary into the root directory.
+    cmds:
+      - go build -o vibe{{exeExt}} ./cmd/vibe/
+
+  dev:gui:
+    summary: Run the GUI in hot-reload development mode
+    desc: Initiates the Wails v3 dev server for the frontend.
+    dir: gui/vibe-pairing-gui
+    cmds:
+      - task dev
+
+  build:gui:
+    summary: Build the production GUI application
+    desc: Creates the final executable package using Wails v3.
+    dir: gui/vibe-pairing-gui
+    cmds:
+      - task build
+
+  test:
+    summary: Run comprehensive backend unit tests
+    cmds:
+      - go test ./internal/... -v
+
+  install:deps:
+    summary: Install all project dependencies (Go & Node)
+    cmds:
+      - go mod tidy
+      - cmd: cd gui/vibe-pairing-gui && go mod tidy
+      - cmd: cd gui/vibe-pairing-gui/frontend && npm install

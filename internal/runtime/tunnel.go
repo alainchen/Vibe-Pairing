@@ -17,10 +17,11 @@ import (
 type TunnelState string
 
 const (
-	TunnelStopped  TunnelState = "stopped"
-	TunnelStarting TunnelState = "starting"
-	TunnelRunning  TunnelState = "running"
-	TunnelError    TunnelState = "error"
+	TunnelStopped      TunnelState = "stopped"
+	TunnelStarting     TunnelState = "starting"
+	TunnelRunning      TunnelState = "running"
+	TunnelError        TunnelState = "error"
+	TunnelReconnecting TunnelState = "reconnecting"
 )
 
 // TunnelStatus is the GUI-friendly status report.
@@ -35,13 +36,15 @@ type TunnelStatus struct {
 
 // Tunnel manages a sing-box subprocess lifecycle.
 type Tunnel struct {
-	mu        sync.RWMutex
-	cmd       *exec.Cmd
-	cancel    context.CancelFunc
-	state     TunnelState
-	startTime time.Time
+	mu         sync.RWMutex
+	cmd        *exec.Cmd
+	cancel     context.CancelFunc
+	state      TunnelState
+	startTime  time.Time
 	configPath string
-	logFile   *os.File
+	logFile    *os.File
+	userCfg    *config.UserConfig
+	attempt    int
 
 	// Callbacks for GUI event binding
 	OnStateChange func(old, new TunnelState)
@@ -64,6 +67,8 @@ func (t *Tunnel) Start(userCfg *config.UserConfig) error {
 	if t.state == TunnelRunning {
 		return fmt.Errorf("tunnel is already running")
 	}
+
+	t.userCfg = userCfg
 
 	// Ensure sing-box binary exists
 	binStatus := EnsureSingBox()
@@ -97,13 +102,23 @@ func (t *Tunnel) Start(userCfg *config.UserConfig) error {
 	t.cancel = cancel
 
 	t.cmd = exec.CommandContext(ctx, binStatus.Path, "run", "-c", configPath)
-	t.cmd.Stdout = t.logFile
-	t.cmd.Stderr = t.logFile
+	
+	lw := &logWriter{f: t.logFile, onLog: t.OnLog}
+	t.cmd.Stdout = lw
+	t.cmd.Stderr = lw
+
+	// 1. Inject OS kill switch creation flags before start
+	BindToOSKillSwitch(t.cmd)
 
 	if err := t.cmd.Start(); err != nil {
 		cancel()
 		t.setState(TunnelError)
 		return fmt.Errorf("start sing-box: %w", err)
+	}
+
+	// 2. Assign the running process to the OS kill switch
+	if err := AssignProcessToOSKillSwitch(t.cmd.Process.Pid); err != nil {
+		fmt.Printf("[OS Binding] Warning: assign process failed: %v\n", err)
 	}
 
 	t.startTime = time.Now()
@@ -118,6 +133,7 @@ func (t *Tunnel) Start(userCfg *config.UserConfig) error {
 		t.mu.Lock()
 		if t.state == TunnelStarting {
 			t.setState(TunnelRunning)
+			t.attempt = 0 // Reset backoff attempt on successful start
 		}
 		t.mu.Unlock()
 	}()
@@ -156,6 +172,7 @@ func (t *Tunnel) Stop() error {
 	}
 
 	t.setState(TunnelStopped)
+	t.attempt = 0
 
 	// Clean up config file
 	if t.configPath != "" {
@@ -203,12 +220,47 @@ func (t *Tunnel) monitor() {
 	err := t.cmd.Wait()
 
 	t.mu.Lock()
-	defer t.mu.Unlock()
+	if t.state == TunnelStopped {
+		t.mu.Unlock()
+		return
+	}
 
-	if err != nil && t.state != TunnelStopped {
-		t.setState(TunnelError)
-	} else if t.state != TunnelStopped {
+	if err != nil {
+		t.attempt++
+		if t.attempt > 5 {
+			fmt.Printf("[Tunnel] Max retries exhausted. Tunnel error.\n")
+			t.setState(TunnelError)
+			t.mu.Unlock()
+			return
+		}
+		
+		// Exponential backoff
+		delay := time.Duration(1<<t.attempt) * time.Second
+		t.setState(TunnelReconnecting)
+		userCfg := t.userCfg // Capture config before unlock
+		t.mu.Unlock()
+
+		fmt.Printf("[Tunnel] Process exited with error: %v. Retrying in %v (Attempt %d/5)...\n", err, delay, t.attempt)
+		time.Sleep(delay)
+		
+		t.mu.Lock()
+		if t.state == TunnelStopped {
+			t.mu.Unlock()
+			return
+		}
+		// Reset state so Start doesn't fail with "tunnel is already running"
+		t.state = TunnelStopped 
+		t.mu.Unlock()
+		
+		if err := t.Start(userCfg); err != nil {
+			fmt.Printf("[Tunnel] Restart failed: %v\n", err)
+			t.mu.Lock()
+			t.setState(TunnelError)
+			t.mu.Unlock()
+		}
+	} else {
 		t.setState(TunnelStopped)
+		t.mu.Unlock()
 	}
 }
 
@@ -219,4 +271,19 @@ func (t *Tunnel) setState(newState TunnelState) {
 	if t.OnStateChange != nil && old != newState {
 		go t.OnStateChange(old, newState)
 	}
+}
+
+type logWriter struct {
+	f     *os.File
+	onLog func(string)
+}
+
+func (l *logWriter) Write(p []byte) (n int, err error) {
+	if l.onLog != nil {
+		l.onLog(string(p))
+	}
+	if l.f != nil {
+		return l.f.Write(p)
+	}
+	return len(p), nil
 }

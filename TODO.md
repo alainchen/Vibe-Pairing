@@ -12,13 +12,13 @@
 ## P0: Must Complete Before v1.0
 
 ### Build & Compile 🏠
-- [ ] 🏠 Fix `go mod tidy` in `gui/vibe-pairing-gui/` (may need proxy: `GOPROXY=https://goproxy.cn,direct`)
+- [x] 🏠 Fix `go mod tidy` in `gui/vibe-pairing-gui/` (may need proxy: `GOPROXY=https://goproxy.cn,direct`)
 - [ ] 🏠 Run `wails3 dev` to verify GUI launches with Vue frontend
 - [ ] 🏠 Cross-compile CLI: `GOOS=linux go build`, `GOOS=darwin go build`
 - [ ] 🏠 Wails production build: `wails3 build` for Windows/Mac/Linux
 
 ### End-to-End Testing 🌐
-- [ ] 🌐 `vibe run` with real sing-box binary (auto-download + start tunnel)
+- [x] 🌐 `vibe run` with real sing-box binary (auto-download + start tunnel)
 - [ ] 🌐 `vibe launch` full pipeline (tunnel -> audit -> fix-tz -> app)
 - [ ] 🌐 **Claude Code through tunnel**: connect via `vibe launch claude` and verify all API calls work
 - [ ] 🌐 **Claude CLI through tunnel**: same test with `claude` CLI tool
@@ -27,9 +27,9 @@
 - [ ] 🌐 Kill Switch: verify firewall rules actually block traffic on disconnect
 
 ### Code Quality
-- [ ] Audit all error handling (no panic, graceful failures)
-- [ ] Add test coverage for `internal/runtime/` package
-- [ ] Add test coverage for `internal/security/killswitch.go`
+- [x] Audit all error handling (no panic, graceful failures)
+- [x] Add test coverage for `internal/runtime/` package
+- [x] Add test coverage for `internal/security/killswitch.go`
 - [ ] Validate Clash YAML output against Mihomo parser
 - [ ] Security review: VideLink AES-GCM encryption
 - [ ] Update GitHub repo About: "Secure nested proxy tunneling solution with built-in security audit"
@@ -43,7 +43,7 @@
 - [ ] GEOIP/GEOSITE rules in config generator
 - [ ] Profile merge: prepend-rules / append-rules (Clash Verge style)
 - [ ] `vibe server deploy` Go subcommand (replace shell scripts)
-- [ ] Connection auto-retry with exponential backoff
+- [x] Connection auto-retry with exponential backoff
 - [ ] Real-time traffic statistics in GUI
 
 ### Infrastructure
@@ -56,7 +56,7 @@
 ### GUI Polish
 - [ ] Wails Go bindings connected to all 5 pages
 - [ ] i18n switching (EN/ZH/JA) working end-to-end
-- [ ] Connection pulse animation
+- [x] Connection pulse animation
 - [ ] Toast notification system
 - [ ] Traffic chart component
 

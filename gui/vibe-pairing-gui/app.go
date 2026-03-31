@@ -1,23 +1,51 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"time"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/AlainChen/vibe-pairing/internal/config"
 	"github.com/AlainChen/vibe-pairing/internal/probe"
+	"github.com/AlainChen/vibe-pairing/internal/runtime"
 	"github.com/AlainChen/vibe-pairing/internal/security"
 )
 
 // App is the Wails v3 service binding.
 // All exported methods are auto-exposed to the Vue frontend.
 type App struct {
-	ctx context.Context
+	tunnel   *runtime.Tunnel
+	wailsApp *application.App
+}
+
+// SetWailsApp injects the main application pointer so the service can emit events.
+func (a *App) SetWailsApp(app *application.App) {
+	a.wailsApp = app
 }
 
 // NewApp creates a new App service.
 func NewApp() *App {
-	return &App{}
+	a := &App{
+		tunnel: runtime.NewTunnel(),
+	}
+
+	a.tunnel.OnStateChange = func(old, new runtime.TunnelState) {
+		go func() {
+			status := a.GetConnectionStatus()
+			if a.wailsApp != nil {
+				a.wailsApp.Event.Emit("tunnel_status_update", status)
+			}
+		}()
+	}
+
+	a.tunnel.OnLog = func(line string) {
+		if a.wailsApp != nil {
+			a.wailsApp.Event.Emit("tunnel_log", line)
+		}
+	}
+
+	return a
 }
 
 // --- Connection ---
@@ -36,10 +64,16 @@ type ConnectionStatus struct {
 
 // GetConnectionStatus returns the current connection state.
 func (a *App) GetConnectionStatus() ConnectionStatus {
-	// For now, check outbound IP as a proxy for connection state
+	// 1. Check if the local tunnel indicates it is running
+	status := a.tunnel.Status()
+	if status.State != runtime.TunnelRunning {
+		return ConnectionStatus{Connected: false}
+	}
+
+	// 2. Fetch the outbound IP via probe to get proxy geo-info
 	info, err := probe.DetectOutbound()
 	if err != nil {
-		return ConnectionStatus{Connected: false}
+		return ConnectionStatus{Connected: true, IP: "--", ISP: "--", Country: "--", City: "--"}
 	}
 	return ConnectionStatus{
 		Connected: true,
@@ -47,7 +81,32 @@ func (a *App) GetConnectionStatus() ConnectionStatus {
 		ISP:       info.Org,
 		Country:   info.Country,
 		City:      info.City,
+		Uptime:    status.Uptime,
+		PID:       status.PID,
 	}
+}
+
+// StartTunnel starts the sing-box tunnel and returns an empty string on success, or an error message on failure.
+func (a *App) StartTunnel(server string, port int, password string) string {
+	cfg := config.DefaultUserConfig()
+	cfg.PrivateNode.Server = server
+	cfg.PrivateNode.Port = port
+	cfg.PrivateNode.Password = password
+
+	err := a.tunnel.Start(cfg)
+	if err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// StopTunnel shuts down the tunnel.
+func (a *App) StopTunnel() string {
+	err := a.tunnel.Stop()
+	if err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // --- Security Audit ---

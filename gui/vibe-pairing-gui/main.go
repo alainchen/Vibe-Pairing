@@ -18,10 +18,10 @@ import (
 var assets embed.FS
 
 func init() {
-	// Register a custom event whose associated data type is string.
-	// This is not required, but the binding generator will pick up registered events
-	// and provide a strongly typed JS/TS API for them.
+	// Register custom events
 	application.RegisterEvent[string]("time")
+	application.RegisterEvent[ConnectionStatus]("tunnel_status_update")
+	application.RegisterEvent[string]("tunnel_log")
 }
 
 // main function serves as the application's entry point. It initializes the application, creates a window,
@@ -34,11 +34,12 @@ func main() {
 	// 'Assets' configures the asset server with the 'FS' variable pointing to the frontend files.
 	// 'Bind' is a list of Go struct instances. The frontend has access to the methods of these instances.
 	// 'Mac' options tailor the application when running an macOS.
+	appService := NewApp()
 	app := application.New(application.Options{
 		Name:        "Vibe-Pairing",
 		Description: "Secure Nested Proxy Tunnel",
 		Services: []application.Service{
-			application.NewService(NewApp()),
+			application.NewService(appService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -47,6 +48,8 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+
+	appService.SetWailsApp(app)
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "Vibe-Pairing",

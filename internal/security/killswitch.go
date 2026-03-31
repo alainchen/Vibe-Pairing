@@ -43,6 +43,7 @@ type KillSwitch struct {
 	stopCh      chan struct{}
 	lastCheck   time.Time
 	lastRTT     time.Duration
+	probeFunc   func(string, int, string) *probe.HealthResult
 
 	// Callbacks
 	OnTripped  func()           // Called when kill switch activates
@@ -60,6 +61,7 @@ func NewKillSwitch(server string, port int, sni string) *KillSwitch {
 		interval:    10 * time.Second,
 		maxFailures: 3,
 		stopCh:      make(chan struct{}),
+		probeFunc:   probe.CheckHealth,
 	}
 }
 
@@ -131,7 +133,7 @@ func (ks *KillSwitch) monitorLoop() {
 
 // doHealthCheck performs a single health check and reacts to the result.
 func (ks *KillSwitch) doHealthCheck() {
-	result := probe.CheckHealth(ks.server, ks.port, ks.sni)
+	result := ks.probeFunc(ks.server, ks.port, ks.sni)
 
 	ks.mu.Lock()
 	ks.lastCheck = time.Now()
@@ -175,9 +177,9 @@ func (ks *KillSwitch) doHealthCheck() {
 	}
 }
 
-// blockAllTraffic blocks all outbound traffic using firewall rules.
-// This prevents IP leaks when the tunnel goes down.
-func blockAllTraffic() {
+// Default execution hooks for OS-level firewall commands.
+// Overridden during unit tests.
+var execBlockTraffic = func() error {
 	switch runtime.GOOS {
 	case "windows":
 		// Add Windows Firewall rule to block all outbound except tunnel
@@ -188,7 +190,9 @@ func blockAllTraffic() {
 				"enable=yes"},
 		}
 		for _, args := range cmds {
-			exec.Command(args[0], args[1:]...).Run()
+			if err := exec.Command(args[0], args[1:]...).Run(); err != nil {
+				return err
+			}
 		}
 
 	case "linux":
@@ -198,30 +202,44 @@ func blockAllTraffic() {
 			{"iptables", "-A", "OUTPUT", "-o", "lo", "-j", "ACCEPT"},
 		}
 		for _, args := range cmds {
-			exec.Command(args[0], args[1:]...).Run()
+			if err := exec.Command(args[0], args[1:]...).Run(); err != nil {
+				return err
+			}
 		}
 
 	case "darwin":
 		// macOS pf firewall
-		exec.Command("pfctl", "-e").Run()
+		return exec.Command("pfctl", "-e").Run()
 	}
+	return nil
 }
 
-// restoreRouting removes the kill switch firewall rules.
-func restoreRouting() {
+// blockAllTraffic blocks all outbound traffic using firewall rules.
+// This prevents IP leaks when the tunnel goes down.
+func blockAllTraffic() {
+	_ = execBlockTraffic()
+}
+
+var execRestoreRouting = func() error {
 	switch runtime.GOOS {
 	case "windows":
-		exec.Command("netsh", "advfirewall", "firewall", "delete", "rule",
+		return exec.Command("netsh", "advfirewall", "firewall", "delete", "rule",
 			"name=VibePairing-KillSwitch").Run()
 
 	case "linux":
-		exec.Command("iptables", "-D", "OUTPUT", "-m", "comment", "--comment", "vibe-killswitch",
+		return exec.Command("iptables", "-D", "OUTPUT", "-m", "comment", "--comment", "vibe-killswitch",
 			"-j", "DROP").Run()
 
 	case "darwin":
 		// Restore default pf rules
-		exec.Command("pfctl", "-d").Run()
+		return exec.Command("pfctl", "-d").Run()
 	}
+	return nil
+}
+
+// restoreRouting removes the kill switch firewall rules.
+func restoreRouting() {
+	_ = execRestoreRouting()
 }
 
 // FormatKillSwitchStatus returns a human-readable status string.

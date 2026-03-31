@@ -76,7 +76,10 @@ type TUNConfig struct {
 }
 
 // videLinkEncryptionKey is the default key for VideLink encoding.
-// In production, this should be derived from a user-provided passphrase.
+// SECURITY NOTE (Phase 5 - Option A): We deliberately use a hardcoded key here to 
+// prioritize UX and easy node sharing. This acts as base64+obfuscation to hide data 
+// from rudimentary traffic scrapers, but is NOT true encryption. 
+// Do NOT share vide:// links on public forums. Share only via E2E encrypted chats.
 var videLinkEncryptionKey = []byte("vibe-pairing-key-32bytes-long!!!")
 
 // EncodeVideLink encrypts and encodes a VideLink into a shareable string.

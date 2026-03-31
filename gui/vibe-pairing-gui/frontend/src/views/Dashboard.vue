@@ -1,46 +1,94 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { Events } from '@wailsio/runtime'
+import { GetConnectionStatus, StartTunnel, StopTunnel } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 
 const connected = defineModel<boolean>('connected', { default: false })
 const ip = ref('--')
 const isp = ref('--')
 const country = ref('--')
 const rtt = ref(0)
+const tunnelPid = ref(-1)
 
 const activities = ref([
-  { time: '--:--:--', text: 'Ready to connect' },
+  { time: new Date().toLocaleTimeString('en-GB'), text: 'Ready to connect' },
 ])
 
-function toggleConnection() {
-  if (connected.value) {
-    connected.value = false
-    ip.value = '--'
-    isp.value = '--'
-    country.value = '--'
-    rtt.value = 0
-    activities.value.unshift({
-      time: new Date().toLocaleTimeString('en-GB'),
-      text: 'Disconnected'
-    })
-  } else {
-    connected.value = true
-    activities.value.unshift({
-      time: new Date().toLocaleTimeString('en-GB'),
-      text: 'Connecting to tunnel...'
-    })
-    // Simulate connection (will be replaced by real Go binding)
-    setTimeout(() => {
-      ip.value = '203.x.x.x'
-      isp.value = 'Residential ISP'
-      country.value = 'JP'
-      rtt.value = 45
-      activities.value.unshift({
-        time: new Date().toLocaleTimeString('en-GB'),
-        text: 'Tunnel connected - audit passed'
-      })
-    }, 1500)
+let unlistenerStatus: (() => void) | null = null;
+let unlistenerLog: (() => void) | null = null;
+
+function updateDashboard(status: any) {
+    connected.value = status.connected;
+    ip.value = status.ip || '--';
+    isp.value = status.isp || '--';
+    country.value = status.country || '--';
+    rtt.value = Number(status.rtt_ms) || 0;
+    tunnelPid.value = status.pid || -1;
+}
+
+async function syncStatus() {
+  try {
+    const status = await GetConnectionStatus()
+    updateDashboard(status)
+  } catch (err) {
+    console.error("Status check failed:", err)
   }
 }
+
+async function toggleConnection() {
+  if (connected.value) {
+    activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Disconnecting...' })
+    const err = await StopTunnel()
+    if (err) {
+      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Stop error: ${err}` })
+    } else {
+      connected.value = false
+      ip.value = '--'
+      isp.value = '--'
+      country.value = '--'
+      rtt.value = 0
+      tunnelPid.value = -1
+      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Disconnected' })
+    }
+  } else {
+    activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Connecting to tunnel...' })
+    // Hardcoded demo values for now to prove IPC flow
+    const err = await StartTunnel("1.1.1.1", 443, "password")
+    if (err) {
+      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Start error: ${err}` })
+    } else {
+      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Tunnel connected' })
+      await syncStatus()
+    }
+  }
+}
+
+onMounted(() => {
+  syncStatus()
+  
+  unlistenerStatus = Events.On("tunnel_status_update", (event: any) => {
+      const status = event.data[0];
+      updateDashboard(status);
+  })
+
+  unlistenerLog = Events.On("tunnel_log", (event: any) => {
+      const logLine = event.data[0] as string;
+      const lines = logLine.trim().split('\n');
+      for (const line of lines) {
+          if (line) {
+             activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: line });
+          }
+      }
+      if (activities.value.length > 50) {
+          activities.value = activities.value.slice(0, 50);
+      }
+  })
+})
+
+onUnmounted(() => {
+  if (unlistenerStatus) unlistenerStatus()
+  if (unlistenerLog) unlistenerLog()
+})
 </script>
 
 <template>

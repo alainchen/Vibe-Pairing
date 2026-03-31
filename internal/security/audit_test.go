@@ -72,7 +72,7 @@ func TestIsTimezoneMatch(t *testing.T) {
 		{"JST", "JP", true},
 		{"America/New_York", "JP", false},
 		{"Asia/Seoul", "KR", true},
-		{"America/Los_Angeles", "US", false}, // PST not in the prefix check
+		{"America/Los_Angeles", "US", true}, // PST now matches US prefix
 		{"Europe/London", "GB", true},
 		{"Asia/Tokyo", "US", false},
 		{"UTC", "XX", true}, // Unknown country, should pass

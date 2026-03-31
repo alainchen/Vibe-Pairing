@@ -4,6 +4,8 @@
 # Binaries for programs and plugins
 *.exe
 *.exe~
+vibe.exe
+vide.exe
 *.dll
 *.so
 *.dylib
@@ -33,4 +35,6 @@ go.work.sum
 
 # Frontend
 node_modules/
-frontend/dist/
+gui/vibe-pairing-gui/frontend/node_modules/
+gui/vibe-pairing-gui/frontend/dist/
+!gui/vibe-pairing-gui/frontend/dist/.gitkeep
