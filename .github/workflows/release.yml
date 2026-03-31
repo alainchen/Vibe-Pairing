@@ -62,13 +62,13 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            platform: windows/amd64
+            build_cmd: wails3 task build
             zipfile: vibe-gui-windows-amd64.zip
           - os: ubuntu-22.04
-            platform: linux/amd64
+            build_cmd: wails3 task build
             zipfile: vibe-gui-linux-amd64.zip
           - os: macos-latest
-            platform: darwin/universal
+            build_cmd: wails3 task build:universal
             zipfile: vibe-gui-macos-universal.zip
 
     runs-on: ${{ matrix.os }}
@@ -92,7 +92,7 @@ jobs:
 
       - name: Build GUI Wails
         working-directory: ./gui/vibe-pairing-gui
-        run: wails3 build -platform ${{ matrix.platform }}
+        run: ${{ matrix.build_cmd }}
 
       - name: Package GUI Binary for Release (Windows)
         if: runner.os == 'Windows'
