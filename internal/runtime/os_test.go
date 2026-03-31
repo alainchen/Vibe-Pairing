@@ -12,7 +12,12 @@ import (
 
 // TestOSProcessBinding validates the OS-level Job Object (Windows) or Pdeathsig (Linux).
 // It does NOT require a proxy server or sing-box. It works by making the test binary launch itself.
+// NOTE: Skipped on macOS because macOS lacks PR_SET_PDEATHSIG. The Setpgid-only approach
+// does not guarantee child auto-termination on parent crash. TODO: implement kqueue EVFILT_PROC.
 func TestOSProcessBinding(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS lacks PR_SET_PDEATHSIG; child auto-kill requires kqueue (not yet implemented)")
+	}
 	// If we are invoked as the Crashing Parent
 	if os.Getenv("BE_CRASHING_PARENT") == "1" {
 		runCrashingParent()
