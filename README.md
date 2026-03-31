@@ -10,13 +10,40 @@ Vibe-Pairing solves a specific problem: when you already have a transparent outb
 
 ## Architecture
 
-```text
-App -> TUN -> Hysteria2 (Remote L2 Node) --detour--> Direct (L1 Gateway) -> Internet
+```mermaid
+graph LR
+    subgraph Client["Client Machine"]
+        App["App / Browser / Claude Code"]
+        TUN["TUN Interface (vibe-tun)"]
+        SB["sing-box Engine"]
+        KS["Kill Switch FSM"]
+        Audit["5-Dim Security Audit"]
+    end
+
+    subgraph L1["L1: Gateway"]
+        GW["Transparent Gateway (Direct)"]
+    end
+
+    subgraph L2["L2: Private Node"]
+        HY2["Hysteria2 (QUIC/UDP)"]
+        RES["Residential IP Exit"]
+    end
+
+    App --> TUN --> SB
+    SB -->|"detour (UDP)"| HY2
+    HY2 -->|"via L1"| GW
+    GW --> RES
+    RES -->|"Clean IP"| Internet["Internet"]
+    KS -.->|"monitor"| SB
+    Audit -.->|"verify"| Internet
 ```
+
+**Traffic Flow**: `App → TUN → Hysteria2 (L2) --detour→ Direct (L1) → Internet`
 
 - **L1 Layer (Transport)**: Existing transparent gateway (datacenter exit)
 - **L2 Layer (Private)**: Remote private node (Hysteria2 over QUIC/UDP)
 - **Core Constraint**: Inner layer forced UDP to prevent TCP-in-TCP retransmission storms
+- **Kill Switch**: FSM auto-blocks all traffic if tunnel drops (Windows netsh / Linux iptables / macOS pf)
 
 ## Features
 

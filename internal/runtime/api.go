@@ -9,7 +9,9 @@ import (
 	"github.com/AlainChen/vibe-pairing/internal/security"
 )
 
-// API provides a JSON-RPC-style interface for the Tauri GUI (Phase 3).
+// API provides a JSON-RPC interface over stdin/stdout for headless mode (`vibe api`).
+// This enables integration with external tools and future MCP (Model Context Protocol) support.
+// For the GUI, use Wails v3 bindings in gui/vibe-pairing-gui/app.go instead.
 type APIRequest struct {
 	Method string          `json:"method"`
 	Params json.RawMessage `json:"params,omitempty"`
