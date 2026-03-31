@@ -52,3 +52,17 @@
 - [ ] MCP integration (headless mode)
 - [ ] Light theme
 - [ ] MSIX / Homebrew / Scoop packaging
+
+---
+
+## Release & Package
+
+```bash
+git tag -a v0.5.0 -m "v0.5.0"
+git push origin v0.5.0
+# → .github/workflows/release.yml auto-builds 5 binaries
+```
+
+See `docs/RELEASE_GUIDE.md` for manual + automated options.
+
+**Codebase**: Go 69.5% | Vue 14.4% | CSS 5.5% | Shell 4.1% | TS 4.1% | PS 2.2%

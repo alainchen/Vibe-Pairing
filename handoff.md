@@ -35,8 +35,19 @@
 
 ## Quick Commands
 ```
-go test ./internal/... -v    # All tests
+go test ./internal/... -v    # All tests (49+, 6 packages)
 go build -o vibe.exe ./cmd/vibe  # CLI
 cd gui/vibe-pairing-gui && wails3 dev  # GUI
 vibe server deploy --mode docker --port 443  # Server
 ```
+
+## Release
+```
+git tag -a v0.5.0 -m "v0.5.0"
+git push origin v0.5.0
+# → GitHub Actions auto-builds 5 binaries and creates release
+```
+See `docs/RELEASE_GUIDE.md` for full instructions.
+
+## Codebase
+Go 69.5% | Vue 14.4% | CSS 5.5% | Shell 4.1% | TypeScript 4.1% | PowerShell 2.2%
