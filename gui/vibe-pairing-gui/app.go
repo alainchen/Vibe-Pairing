@@ -2,7 +2,11 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -204,12 +208,151 @@ func (a *App) GetKillSwitchStatus() KillSwitchInfo {
 	}
 }
 
+// --- Config Management ---
+
+// NodeConfig represents a simplified server config for the frontend.
+type NodeConfig struct {
+	Server   string `json:"server"`
+	Port     int    `json:"port"`
+	Password string `json:"password"`
+	SNI      string `json:"sni"`
+}
+
+// SaveConfig persists the server config to disk.
+func (a *App) SaveConfig(node NodeConfig) string {
+	userCfg := config.DefaultUserConfig()
+	userCfg.PrivateNode.Server = node.Server
+	userCfg.PrivateNode.Port = node.Port
+	userCfg.PrivateNode.Password = node.Password
+	if node.SNI != "" {
+		userCfg.PrivateNode.SNI = node.SNI
+	}
+
+	data, err := yaml.Marshal(userCfg)
+	if err != nil {
+		return fmt.Sprintf("marshal error: %v", err)
+	}
+
+	home, _ := os.UserHomeDir()
+	cfgDir := filepath.Join(home, ".vibe-pairing")
+	os.MkdirAll(cfgDir, 0755)
+	cfgPath := filepath.Join(cfgDir, "config.yaml")
+
+	if err := os.WriteFile(cfgPath, data, 0644); err != nil {
+		return fmt.Sprintf("write error: %v", err)
+	}
+	return ""
+}
+
+// LoadConfig reads the saved server config from disk.
+func (a *App) LoadConfig() NodeConfig {
+	home, _ := os.UserHomeDir()
+	cfgPath := filepath.Join(home, ".vibe-pairing", "config.yaml")
+
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return NodeConfig{Port: 443, SNI: "www.microsoft.com"}
+	}
+
+	var userCfg config.UserConfig
+	if err := yaml.Unmarshal(data, &userCfg); err != nil {
+		return NodeConfig{Port: 443, SNI: "www.microsoft.com"}
+	}
+
+	return NodeConfig{
+		Server:   userCfg.PrivateNode.Server,
+		Port:     userCfg.PrivateNode.Port,
+		Password: userCfg.PrivateNode.Password,
+		SNI:      userCfg.PrivateNode.SNI,
+	}
+}
+
+// ImportVideLink decodes a vide:// link and returns the node config.
+func (a *App) ImportVideLink(code string) (NodeConfig, string) {
+	link, err := config.DecodeVideLink(code)
+	if err != nil {
+		return NodeConfig{}, fmt.Sprintf("decode error: %v", err)
+	}
+	return NodeConfig{
+		Server:   link.Server,
+		Port:     link.Port,
+		Password: link.Password,
+		SNI:      link.SNI,
+	}, ""
+}
+
+// ExportVideLink encodes current config as a shareable vide:// link.
+func (a *App) ExportVideLink(node NodeConfig) (string, string) {
+	link := &config.VideLink{
+		Server:   node.Server,
+		Port:     node.Port,
+		Password: node.Password,
+		Protocol: "hysteria2",
+		SNI:      node.SNI,
+	}
+	encoded, err := config.EncodeVideLink(link)
+	if err != nil {
+		return "", fmt.Sprintf("encode error: %v", err)
+	}
+	return encoded, ""
+}
+
+// --- Settings ---
+
+// AppSettings represents user preferences.
+type AppSettings struct {
+	Language      string `json:"language" yaml:"language"`
+	Theme         string `json:"theme" yaml:"theme"`
+	AutoConnect   bool   `json:"auto_connect" yaml:"auto_connect"`
+	CheckInterval int    `json:"check_interval" yaml:"check_interval"`
+	MaxFailures   int    `json:"max_failures" yaml:"max_failures"`
+}
+
+// GetSettings loads app preferences from disk.
+func (a *App) GetSettings() AppSettings {
+	home, _ := os.UserHomeDir()
+	settingsPath := filepath.Join(home, ".vibe-pairing", "settings.yaml")
+
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		return AppSettings{
+			Language:      "en",
+			Theme:         "dark",
+			CheckInterval: 10,
+			MaxFailures:   3,
+		}
+	}
+
+	var settings AppSettings
+	if err := yaml.Unmarshal(data, &settings); err != nil {
+		return AppSettings{Language: "en", Theme: "dark", CheckInterval: 10, MaxFailures: 3}
+	}
+	return settings
+}
+
+// SaveSettings persists app preferences to disk.
+func (a *App) SaveSettings(settings AppSettings) string {
+	data, err := yaml.Marshal(settings)
+	if err != nil {
+		return fmt.Sprintf("marshal error: %v", err)
+	}
+
+	home, _ := os.UserHomeDir()
+	cfgDir := filepath.Join(home, ".vibe-pairing")
+	os.MkdirAll(cfgDir, 0755)
+
+	if err := os.WriteFile(filepath.Join(cfgDir, "settings.yaml"), data, 0644); err != nil {
+		return fmt.Sprintf("write error: %v", err)
+	}
+	return ""
+}
+
 // --- Utility ---
 
 // GetAppInfo returns version and build info.
 func (a *App) GetAppInfo() map[string]string {
 	return map[string]string{
-		"version": "0.3.0",
+		"version": "0.4.0",
 		"name":    "Vibe-Pairing",
 		"go":      "1.26.1",
 	}
@@ -247,3 +390,4 @@ func ipv6Summary(pass bool, reason string) string {
 	}
 	return reason
 }
+

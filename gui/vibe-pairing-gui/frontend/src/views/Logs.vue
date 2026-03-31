@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { Events } from '@wailsio/runtime'
 
 interface LogEntry {
   time: string
@@ -9,11 +10,10 @@ interface LogEntry {
 
 const filter = ref('all')
 const searchQuery = ref('')
+const autoScroll = ref(true)
 
 const logs = ref<LogEntry[]>([
-  { time: '00:00:00', category: 'SYSTEM', message: 'Vibe-Pairing GUI initialized' },
-  { time: '00:00:01', category: 'RUNTIME', message: 'sing-box binary: ready (v1.11)' },
-  { time: '00:00:02', category: 'CONFIG', message: 'Loaded default profile' },
+  { time: new Date().toLocaleTimeString('en-GB'), category: 'SYSTEM', message: 'Vibe-Pairing GUI initialized' },
 ])
 
 const categories = ['all', 'TUNNEL', 'AUDIT', 'RUNTIME', 'HEALTH', 'CONFIG', 'SYSTEM']
@@ -42,6 +42,42 @@ const filteredLogs = computed(() => {
 function clearLogs() {
   logs.value = []
 }
+
+function categorize(line: string): string {
+  const lower = line.toLowerCase()
+  if (lower.includes('tunnel') || lower.includes('sing-box') || lower.includes('tun')) return 'TUNNEL'
+  if (lower.includes('audit') || lower.includes('check')) return 'AUDIT'
+  if (lower.includes('health') || lower.includes('rtt')) return 'HEALTH'
+  if (lower.includes('config') || lower.includes('loaded')) return 'CONFIG'
+  return 'RUNTIME'
+}
+
+let unlistener: (() => void) | null = null
+
+onMounted(() => {
+  // Subscribe to real-time tunnel logs from Go backend
+  unlistener = Events.On("tunnel_log", (event: any) => {
+    const logLine = event.data[0] as string
+    const lines = logLine.trim().split('\n')
+    for (const line of lines) {
+      if (line) {
+        logs.value.push({
+          time: new Date().toLocaleTimeString('en-GB'),
+          category: categorize(line),
+          message: line,
+        })
+      }
+    }
+    // Cap at 500 entries
+    if (logs.value.length > 500) {
+      logs.value = logs.value.slice(-500)
+    }
+  })
+})
+
+onUnmounted(() => {
+  if (unlistener) unlistener()
+})
 </script>
 
 <template>

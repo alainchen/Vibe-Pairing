@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { SaveConfig, LoadConfig, ImportVideLink, ExportVideLink, CheckHealth } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 
 const server = ref('')
 const port = ref(443)
@@ -9,26 +10,91 @@ const videLink = ref('')
 const showPassword = ref(false)
 const testing = ref(false)
 const testResult = ref<string | null>(null)
+const saveStatus = ref<string | null>(null)
 
-function saveConfig() {
-  // Will call Go binding
-  alert('Config saved!')
+async function loadSavedConfig() {
+  try {
+    const cfg = await LoadConfig()
+    if (cfg.server) server.value = cfg.server
+    if (cfg.port) port.value = cfg.port
+    if (cfg.password) password.value = cfg.password
+    if (cfg.sni) sni.value = cfg.sni
+  } catch (err) {
+    console.error('Load config failed:', err)
+  }
 }
 
-function testConnection() {
+async function saveConfig() {
+  saveStatus.value = null
+  const err = await SaveConfig({ server: server.value, port: port.value, password: password.value, sni: sni.value })
+  if (err) {
+    saveStatus.value = '❌ ' + err
+  } else {
+    saveStatus.value = '✅ Saved to ~/.vibe-pairing/config.yaml'
+    setTimeout(() => { saveStatus.value = null }, 3000)
+  }
+}
+
+async function testConnection() {
+  if (!server.value) {
+    testResult.value = '⚠️ Please fill in server address'
+    return
+  }
   testing.value = true
   testResult.value = null
-  setTimeout(() => {
+  try {
+    const result = await CheckHealth(server.value, port.value, sni.value)
+    if (result.status === 'online') {
+      testResult.value = `✅ Online (RTT: ${result.rtt_ms}ms)`
+    } else if (result.status === 'degraded') {
+      testResult.value = `⚠️ Degraded (RTT: ${result.rtt_ms}ms)`
+    } else {
+      testResult.value = `❌ Offline: ${result.error}`
+    }
+  } catch (err) {
+    testResult.value = `❌ Error: ${err}`
+  } finally {
     testing.value = false
-    testResult.value = server.value ? 'Online (RTT: 42ms)' : 'Please fill in server address'
-  }, 2000)
+  }
 }
 
-function importVideLink() {
+async function importVL() {
   if (!videLink.value) return
-  // Will call Go DecodeVideLink binding
-  alert('VideLink imported: ' + videLink.value.substring(0, 20) + '...')
+  try {
+    const [node, err] = await ImportVideLink(videLink.value)
+    if (err) {
+      alert('Import failed: ' + err)
+      return
+    }
+    server.value = node.server
+    port.value = node.port
+    password.value = node.password
+    if (node.sni) sni.value = node.sni
+    videLink.value = ''
+    alert('✅ VideLink imported!')
+  } catch (err) {
+    alert('Import error: ' + err)
+  }
 }
+
+async function exportVL() {
+  try {
+    const [link, err] = await ExportVideLink({ server: server.value, port: port.value, password: password.value, sni: sni.value })
+    if (err) {
+      alert('Export failed: ' + err)
+      return
+    }
+    videLink.value = link
+    navigator.clipboard?.writeText(link)
+    alert('✅ VideLink copied to clipboard!')
+  } catch (err) {
+    alert('Export error: ' + err)
+  }
+}
+
+onMounted(() => {
+  loadSavedConfig()
+})
 </script>
 
 <template>
@@ -82,18 +148,24 @@ function importVideLink() {
         </button>
       </div>
 
+      <div v-if="saveStatus" style="margin-top: 12px; font-size: 12px; color: var(--success);">
+        {{ saveStatus }}
+      </div>
       <div v-if="testResult" style="margin-top: 12px; font-size: 12px; color: var(--success);">
         {{ testResult }}
       </div>
     </div>
 
-    <!-- VideLink Import -->
+    <!-- VideLink Import/Export -->
     <div class="card">
-      <div class="card-title">Import VideLink</div>
-      <div style="display: flex; gap: 10px;">
-        <input v-model="videLink" class="input-field" placeholder="vibe://..." style="flex: 1;" />
-        <button class="btn-secondary" @click="importVideLink">Import</button>
+      <div class="card-title">VideLink</div>
+      <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+        <input v-model="videLink" class="input-field" placeholder="vide://..." style="flex: 1;" />
+        <button class="btn-secondary" @click="importVL">Import</button>
       </div>
+      <button class="btn-secondary" @click="exportVL" style="font-size: 12px;">
+        Export Current Config as VideLink
+      </button>
     </div>
   </div>
 </template>
