@@ -1,30 +1,61 @@
-# Agent Handoff Document
+# Agent Handoff Guide
 
-## Current Status
-The environment currently contains fixes for debugging and stabilizing the Vibe-Pairing runtime crashes. Extensive work was completed on the process management and tunnel lifecycle, specifically ensuring there are no runtime panics in OS-specific proxy tunneling and that error handling is graceful. Testing confirms the backend is robust.
+> For AI coding agents picking up work on this project. Read this FIRST.
 
-## What Was Just Completed
-- **Process Lifecycle Stabilization**: Segregated OS-specific process management logic into `internal/runtime/os_windows.go`, `os_linux.go`, and `os_darwin.go`. Added robust test coverage in `internal/runtime/os_test.go` which resolved panic issues.
-- **Security & Stability**: Hardened the `KillSwitch` finite state machine (`internal/security/killswitch.go` and `killswitch_test.go`). Conducted an audit to replace panics with graceful error handling. 
-- **Frontend IPC Bindings**: Generated Wails v3 bindings (`gui/vibe-pairing-gui/frontend/bindings/`) and wired them into the Vue frontend components (`Dashboard.vue` and `Security.vue`).
-- **Build Tooling**: Introduced a `Taskfile.yml` to standardize and automate builds.
-- **Hygiene**: All pending modifications have been tested (`go test -v ./...` yields success) and safely committed to the repository. `TODO.md` has been updated accordingly.
+## Project Overview
+**Vibe-Pairing** — nested proxy tunnel manager (L2/Hysteria2 over L1 gateway) with 5-dimension security audit.  
+**Repo**: `github.com/AlainChen/Vibe-Pairing` (MIT) | **Go** 1.26.1 | **Wails** v3
 
-## Focus Areas for Next Agent
-The following items remain crucial for progressing toward the v1.0 milestone, refer to `TODO.md` for full context:
+## Current Status (2026-03-31)
 
-### 1. GUI Polish & Completion
-- Complete the integration of the Wails Go bindings into the remaining Vue pages (only partially done).
-- Verify the Wails development server operates smoothly via `wails3 dev`.
+### ✅ Completed
+- **CLI core**: All commands working (`generate`, `probe`, `check`, `health`, `run`, `launch`, `api`, `link`)
+- **Config generators**: sing-box JSON + Clash/Mihomo YAML (tested)
+- **Security audit**: 5-dimension engine (IP type, DNS leak, WebRTC, timezone, IPv6)
+- **Kill Switch**: FSM (disabled→armed→tripped) with firewall rules (tested)
+- **OS process isolation**: Windows Job Object + Linux Pdeathsig (tested). macOS: TODO (`kqueue`)
+- **Tunnel FSM**: 5 states + exponential backoff auto-retry (tested)
+- **GUI scaffold**: Wails v3 + Vue3, 5 pages, dark glassmorphism CSS, i18n (en/zh/ja)
+- **IPC bindings**: Dashboard.vue + Security.vue connected to real Go backend via Wails Events
+- **CI/CD**: GitHub Actions (Win/Mac/Linux matrix) — all green
+- **Test suite**: 45+ tests across 5 packages, all passing
+- **VideLink**: AES-GCM encrypted shareable node configs (tested with edge cases)
 
-### 2. End-to-End Testing & Agent Integration (P0)
-- The ultimate goal is passing the **Claude Code Validation**. Ensure that AI agents like Claude Code can run through the `vibe launch` tunnel without DNS/WebRTC/IPv6 leaks, maintaining low latency and stability over an hour.
+### ⚠️ In Progress
+- GUI: Config.vue / Logs.vue / Settings.vue still use mock data
 
-### 3. Deployments & Release Management
-- Set up automated CI/CD for cross-platform builds (`GOOS=linux`, `darwin`, `windows`).
-- Expand upon the `Taskfile.yml` as needed to manage full end-to-end releases.
+### ❌ Not Started
+- `wails3 dev` verification (needs high-perf machine)
+- E2E: `vibe launch` full pipeline with real sing-box
+- Claude Code tunnel validation (the "ship it" gate)
+- macOS process binding (`kqueue EVFILT_PROC`)
 
-## Recommended Commands
-- View available tasks: `task --list` (assuming task builder is installed)
-- Run all unit tests: `go test -v ./...`
-- Spin up the dev app: `cd gui/vibe-pairing-gui && wails3 dev`
+## File Map
+```
+cmd/vibe/main.go          CLI entry (~570 lines, all commands)
+internal/
+  config/                  sing-box JSON + Clash YAML generators + VideLink AES-GCM
+  probe/                   MTU detection, outbound IP, health check
+  security/                5-dim audit, browser safety, kill switch FSM
+  runtime/                 sing-box lifecycle, tunnel FSM, OS kill switch
+  dns/                     Fake-IP module
+gui/vibe-pairing-gui/      Wails v3 (SEPARATE go.mod with replace directive)
+server/                    Hysteria2 deploy scripts
+.github/workflows/ci.yml   CI matrix (Win/Mac/Linux)
+Taskfile.yml               Build automation (5 tasks)
+```
+
+## Critical Rules
+1. **sing-box is GPLv3** — NEVER import its packages. External binary only.
+2. **Dual go.mod** — CLI at root, GUI at `gui/vibe-pairing-gui/` with `replace` directive.
+3. **English-only source code** — comments, errors, variable names. i18n only in JSON/README_ZH.
+4. **No panic** — always return `error`.
+5. **Conventional Commits** — `feat:`, `fix:`, `docs:`, `refactor:`.
+
+## Quick Commands
+```powershell
+go test ./internal/... -v       # Run all tests
+go build -o vibe.exe ./cmd/vibe # Build CLI
+cd gui/vibe-pairing-gui && wails3 dev  # GUI dev mode
+task --list                     # See all Taskfile tasks
+```

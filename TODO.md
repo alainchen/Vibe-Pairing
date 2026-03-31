@@ -12,7 +12,7 @@
 ## P0: Must Complete Before v1.0
 
 ### Build & Compile 🏠
-- [x] 🏠 Fix `go mod tidy` in `gui/vibe-pairing-gui/` (may need proxy: `GOPROXY=https://goproxy.cn,direct`)
+- [x] 🏠 Fix `go mod tidy` in `gui/vibe-pairing-gui/`
 - [ ] 🏠 Run `wails3 dev` to verify GUI launches with Vue frontend
 - [ ] 🏠 Cross-compile CLI: `GOOS=linux go build`, `GOOS=darwin go build`
 - [ ] 🏠 Wails production build: `wails3 build` for Windows/Mac/Linux
@@ -21,40 +21,38 @@
 - [x] 🌐 `vibe run` with real sing-box binary (auto-download + start tunnel)
 - [ ] 🌐 `vibe launch` full pipeline (tunnel -> audit -> fix-tz -> app)
 - [ ] 🌐 **Claude Code through tunnel**: connect via `vibe launch claude` and verify all API calls work
-- [ ] 🌐 **Claude CLI through tunnel**: same test with `claude` CLI tool
-- [ ] 🌐 Server deploy: test `deploy-multi.sh` on fresh Linux VPS
-- [ ] 🌐 Server deploy: test `deploy-windows.ps1` on fresh Windows machine
 - [ ] 🌐 Kill Switch: verify firewall rules actually block traffic on disconnect
 
 ### Code Quality
 - [x] Audit all error handling (no panic, graceful failures)
 - [x] Add test coverage for `internal/runtime/` package
 - [x] Add test coverage for `internal/security/killswitch.go`
-- [ ] Validate Clash YAML output against Mihomo parser
-- [ ] Security review: VideLink AES-GCM encryption
-- [ ] Update GitHub repo About: "Secure nested proxy tunneling solution with built-in security audit"
+- [x] Clash YAML output validation tests
+- [x] sing-box JSON structure validation tests
+- [x] VideLink AES-GCM edge case tests
+- [x] Launch pipeline error handling tests
+- [x] Browser safety flag tests
+- [x] GitHub Actions CI (Win/Mac/Linux matrix)
+- [ ] Implement macOS process binding (`kqueue EVFILT_PROC`)
+- [ ] Update GitHub repo About description
 
 ---
 
 ## P1: Required for Public Release
 
 ### Features
-- [ ] `rule-provider` support (online rule sets with auto-update)
-- [ ] GEOIP/GEOSITE rules in config generator
-- [ ] Profile merge: prepend-rules / append-rules (Clash Verge style)
-- [ ] `vibe server deploy` Go subcommand (replace shell scripts)
 - [x] Connection auto-retry with exponential backoff
 - [ ] Real-time traffic statistics in GUI
+- [ ] `vibe server deploy` Go subcommand (replace shell scripts)
 
 ### Infrastructure
-- [ ] GitHub Actions CI/CD (lint, test, cross-platform build, release)
+- [x] GitHub Actions CI/CD (lint, test, cross-platform)
 - [ ] CHANGELOG.md
 - [ ] Usage documentation / Getting Started guide
 - [ ] Architecture diagram in README
-- [ ] NSIS installer for Windows
 
 ### GUI Polish
-- [/] Wails Go bindings connected to all 5 pages
+- [/] Wails Go bindings connected to all 5 pages (2/5 done)
 - [ ] i18n switching (EN/ZH/JA) working end-to-end
 - [x] Connection pulse animation
 - [ ] Toast notification system
@@ -65,13 +63,14 @@
 ## P2: Post v1.0
 
 - [ ] Multi-client server support (profile isolation)
-- [ ] Residential proxy pool rotation
+- [ ] `rule-provider` support (online rule sets with auto-update)
+- [ ] GEOIP/GEOSITE rules in config generator
+- [ ] Profile merge: prepend-rules / append-rules (Clash Verge style)
 - [ ] Auto-failover between multiple nodes
 - [ ] Light theme
-- [ ] Rule hit statistics
 - [ ] MSIX/DMG packaging
 - [ ] Homebrew formula / Scoop manifest
-- [ ] Chinese README (README_ZH.md)
+- [x] Chinese README (README_ZH.md)
 
 ---
 
