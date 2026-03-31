@@ -54,7 +54,7 @@
 - [ ] NSIS installer for Windows
 
 ### GUI Polish
-- [ ] Wails Go bindings connected to all 5 pages
+- [/] Wails Go bindings connected to all 5 pages
 - [ ] i18n switching (EN/ZH/JA) working end-to-end
 - [x] Connection pulse animation
 - [ ] Toast notification system
