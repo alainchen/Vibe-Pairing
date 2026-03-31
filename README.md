@@ -65,7 +65,7 @@ Result: [PASS] Ready
 ### 1. Server Deployment (Remote Node)
 
 ```bash
-cd server && chmod +x deploy.sh && ./deploy.sh
+cd server && chmod +x deploy-multi.sh && ./deploy-multi.sh
 ```
 
 ### 2. Client Usage
