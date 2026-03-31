@@ -3,7 +3,18 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.3.0] - 2026-03-31
+## [0.5.0-dev] - 2026-03-31
+
+### Added
+- **`vibe server deploy`**: Go subcommand replacing shell scripts (Docker + native mode)
+- **Self-signed cert generation**: Pure Go crypto (no openssl dependency)
+- **Toast.vue**: Glassmorphism notification component with slide animations
+- **TrafficChart.vue**: SVG sparkline with real-time up/down traffic stats
+- **Windows manifest**: `requireAdministrator` for TUN mode
+- **Windows ARM64**: Platform detection for server deploy
+
+### Changed
+- Version bumped to 0.5.0-dev
 
 ### Added
 - **GitHub Actions CI**: Matrix testing across Windows, macOS, Linux

@@ -1,87 +1,54 @@
 # Vibe-Pairing TODO
 
 ## Legend
-- `[ ]` Not started
-- `[/]` In progress
-- `[x]` Done
-- `🏠` = Task suitable for high-performance machine at home
-- `🌐` = Requires network/remote server access
+- `[x]` Done | `[ ]` Not started | `🏠` Needs home machine | `🌐` Needs server
 
 ---
 
-## P0: Must Complete Before v1.0
+## v0.5.0-dev: Current Sprint
 
-### Build & Compile 🏠
-- [x] 🏠 Fix `go mod tidy` in `gui/vibe-pairing-gui/`
-- [ ] 🏠 Run `wails3 dev` to verify GUI launches with Vue frontend
-- [ ] 🏠 Cross-compile CLI: `GOOS=linux go build`, `GOOS=darwin go build`
-- [ ] 🏠 Wails production build: `wails3 build` for Windows/Mac/Linux
+### Phase A: Code-Only ✅
+- [x] `vibe server deploy` Go subcommand (Docker + native)
+- [x] Toast notification component (glassmorphism + slide animation)
+- [x] TrafficChart component (SVG sparkline + Events)
+- [x] Windows manifest (requireAdministrator for TUN)
 
-### End-to-End Testing 🌐
-- [x] 🌐 `vibe run` with real sing-box binary (auto-download + start tunnel)
-- [ ] 🌐 `vibe launch` full pipeline (tunnel -> audit -> fix-tz -> app)
-- [ ] 🌐 **Claude Code through tunnel**: connect via `vibe launch claude` and verify all API calls work
-- [ ] 🌐 Kill Switch: verify firewall rules actually block traffic on disconnect
+### Phase B: 🏠 Build & Package
+- [ ] 🏠 `wails3 dev` — verify all 5 pages work
+- [ ] 🏠 `wails3 build` — production .exe / .app
+- [ ] 🏠 Integrate Toast + TrafficChart into Dashboard
+- [ ] 🏠 NSIS installer (Windows) / DMG (macOS)
 
-### Code Quality
-- [x] Audit all error handling (no panic, graceful failures)
-- [x] Add test coverage for `internal/runtime/` package
-- [x] Add test coverage for `internal/security/killswitch.go`
-- [x] Clash YAML output validation tests
-- [x] sing-box JSON structure validation tests
-- [x] VideLink AES-GCM edge case tests
-- [x] Launch pipeline error handling tests
-- [x] Browser safety flag tests
-- [x] GitHub Actions CI (Win/Mac/Linux matrix)
-- [ ] Implement macOS process binding (`kqueue EVFILT_PROC`)
-- [ ] Update GitHub repo About description
+### Phase C: 🌐 E2E Launch Verification
+
+> **Each level PASS before proceeding. Any FAIL = stop and fix.**
+
+- [ ] **T-4**: `vibe run` → verify TUN interface + residential IP exit
+- [ ] **T-3**: `vibe check` → 5/5 dimensions green
+- [ ] **T-2**: `curl` through tunnel → API reachability
+- [ ] **T-1**: Browser leak test → zero WebRTC/DNS leaks
+- [ ] **T-0**: Claude Code short session (5 min)
+- [ ] **T+1**: Claude Code long session (1 hour) ← **SHIP GATE**
 
 ---
 
-## P1: Required for Public Release
-
-### Features
-- [x] Connection auto-retry with exponential backoff
-- [ ] Real-time traffic statistics in GUI
-- [ ] `vibe server deploy` Go subcommand (replace shell scripts)
-
-### Infrastructure
-- [x] GitHub Actions CI/CD (lint, test, cross-platform)
-- [ ] CHANGELOG.md
-- [ ] Usage documentation / Getting Started guide
-- [ ] Architecture diagram in README
-
-### GUI Polish
-- [/] Wails Go bindings connected to all 5 pages (2/5 done)
-- [ ] i18n switching (EN/ZH/JA) working end-to-end
-- [x] Connection pulse animation
-- [ ] Toast notification system
-- [ ] Traffic chart component
+## Completed (v0.1.0 → v0.4.0)
+- [x] CLI core (11 commands)
+- [x] Config generators (sing-box + Clash) + validation tests
+- [x] VideLink AES-GCM + edge case tests
+- [x] 5-dim security audit + Kill Switch FSM
+- [x] OS process isolation (Win Job Object + Linux Pdeathsig)
+- [x] Tunnel FSM (5 states + auto-retry)
+- [x] Wails v3 GUI (5 pages, all real IPC)
+- [x] GitHub Actions CI (Win/Mac/Linux)
+- [x] 45+ tests, go vet clean
+- [x] README mermaid diagram, CHANGELOG, Getting Started
 
 ---
 
-## P2: Post v1.0
-
-- [ ] Multi-client server support (profile isolation)
-- [ ] `rule-provider` support (online rule sets with auto-update)
-- [ ] GEOIP/GEOSITE rules in config generator
-- [ ] Profile merge: prepend-rules / append-rules (Clash Verge style)
-- [ ] Auto-failover between multiple nodes
+## Post v1.0
+- [ ] Multi-node failover
+- [ ] eBPF process-level routing (Linux)
+- [ ] MCP integration (headless mode)
 - [ ] Light theme
-- [ ] MSIX/DMG packaging
-- [ ] Homebrew formula / Scoop manifest
-- [x] Chinese README (README_ZH.md)
-
----
-
-## Key Milestone: Claude Code Validation
-
-The ultimate test: run Claude Code through the Vibe-Pairing tunnel and verify:
-
-1. All API requests pass through residential IP ✅
-2. No DNS/WebRTC/IPv6 leaks detected ✅
-3. Latency overhead < 50ms over baseline ✅
-4. No timeout or disconnection over 1-hour session ✅
-5. `vibe check` shows all 5 dimensions PASS ✅
-
-This is the "ship it" gate.
+- [ ] MSIX / Homebrew / Scoop packaging
