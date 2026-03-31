@@ -1,11 +1,13 @@
 package probe
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
-	"net"
 	"sync"
 	"time"
+
+	"github.com/quic-go/quic-go"
 )
 
 // HealthStatus represents the current state of the friend's node.
@@ -46,8 +48,8 @@ const (
 )
 
 // CheckHealth performs a single health check against the friend's server.
-// It attempts a TLS handshake (simulating QUIC/Hysteria2 connectivity)
-// to verify the server is reachable and responsive.
+// It uses quic-go to attempt a real QUIC handshake over UDP,
+// matching Hysteria2's exact protocol requirements.
 func CheckHealth(server string, port int, sni string) *HealthResult {
 	result := &HealthResult{
 		Server:  server,
@@ -57,23 +59,32 @@ func CheckHealth(server string, port int, sni string) *HealthResult {
 
 	addr := fmt.Sprintf("%s:%d", server, port)
 
-	// Measure TLS handshake time as RTT proxy
+	// Context for the QUIC dial timeout
+	ctx, cancel := context.WithTimeout(context.Background(), healthTimeout)
+	defer cancel()
+
 	start := time.Now()
 
-	dialer := &net.Dialer{Timeout: healthTimeout}
-	conn, err := tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{
+	// Perform a QUIC dial.
+	// Even if ALPN or authentication fails later, a successful QUIC handshake 
+	// proves the remote node is online and reachable via UDP + QUIC.
+	conn, err := quic.DialAddr(ctx, addr, &tls.Config{
 		InsecureSkipVerify: true,
 		ServerName:         sni,
+		NextProtos:         []string{"h3", "hysteria"},
+	}, &quic.Config{
+		HandshakeIdleTimeout: healthTimeout,
 	})
 
 	result.RTT = time.Since(start)
 
 	if err != nil {
+		// quic-go times out or fails
 		result.Status = StatusOffline
 		result.Error = err.Error()
 		return result
 	}
-	defer conn.Close()
+	defer conn.CloseWithError(0, "")
 
 	if result.RTT > degradedThreshold {
 		result.Status = StatusDegraded
