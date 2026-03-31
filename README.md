@@ -95,19 +95,24 @@ Vibe-Pairing now features a fully-fledged, cross-platform Native GUI built with 
 - **Real-time Metrics**: Live SVG Sparklines and native OS Kill Switch integration.
 - **VibeLink Import/Export**: One-click configuration sharing.
 
-![Client Interface](docs/assets/gui_preview.png)
-
 ## Quick Start
 
 ### 1. Server Deployment (Remote Node)
 
 We employ a "Headless Stealth" architecture with zero public dashboards to prevent fingerprinting. Deploy via the built-in subcommand:
 
+**Docker Mode (Strongly Recommended)**
 ```bash
-# Strongly recommended: Docker mode with Microsoft SNI Masquerade
+# Includes Microsoft SNI Masquerade
 vibe server deploy --mode docker --port 443 --password "your-secret-password" --domain "www.microsoft.com"
 ```
-*See the official [Deployment Guide](docs/Deployment_Guide_Multi_OS.md) for NAS, Linux, and Windows specifics.*
+
+**Native Mode (Bare Metal)**
+```bash
+vibe server deploy --mode native --port 443 --password "your-secret-password" --domain "www.microsoft.com"
+```
+
+*See the official [Getting Started](docs/GETTING_STARTED.md) for NAS, Linux, and Windows specifics.*
 
 ### 2. Client Usage
 

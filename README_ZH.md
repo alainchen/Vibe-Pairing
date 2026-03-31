@@ -89,11 +89,22 @@ Result: [PASS] Ready
 
 ## 快速开始
 
+### 1. 服务端部署 (远端节点)
+
+为了防护指纹识别，我们采用“无头隐蔽”架构，无任何公开面板。通过内置子命令一键部署：
+
+**Docker 模式 (强烈推荐)**
 ```bash
-# 强烈推荐：采用 Docker 模式并启用 Microsoft SNI 伪装以防止被墙探测
+# 启用 Microsoft SNI 伪装以防止主动探测
 vibe server deploy --mode docker --port 443 --password "your-secret-password" --domain "www.microsoft.com"
 ```
-*完整的多平台 (NAS/Linux/Windows) 部署规范，请参阅深入的 [部署实战指南](docs/Deployment_Guide_Multi_OS.md)*。
+
+**原生模式 (直接运行)**
+```bash
+vibe server deploy --mode native --port 443 --password "your-secret-password" --domain "www.microsoft.com"
+```
+
+*完整的多平台 (NAS/Linux/Windows) 部署规范，请参阅深入的 [Getting Started](docs/GETTING_STARTED.md)*。
 
 ### 2. 客户端使用
 
