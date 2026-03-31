@@ -96,13 +96,13 @@ jobs:
 
       - name: Package GUI Binary for Release (Windows)
         if: runner.os == 'Windows'
-        working-directory: ./gui/vibe-pairing-gui/build/bin
-        run: Compress-Archive -Path * -DestinationPath ../../../../${{ matrix.zipfile }}
+        working-directory: ./gui/vibe-pairing-gui/bin
+        run: Compress-Archive -Path * -DestinationPath ../../../${{ matrix.zipfile }}
         
       - name: Package GUI Binary for Release (macOS & Linux)
         if: runner.os != 'Windows'
-        working-directory: ./gui/vibe-pairing-gui/build/bin
-        run: zip -r ../../../../${{ matrix.zipfile }} ./*
+        working-directory: ./gui/vibe-pairing-gui/bin
+        run: zip -r ../../../${{ matrix.zipfile }} ./*
 
       - name: Upload GUI Artifact
         uses: actions/upload-artifact@v4
