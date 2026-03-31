@@ -40,8 +40,8 @@ func TestGenerateClashConfig_Valid(t *testing.T) {
 		if proxy["type"] != "hysteria2" {
 			t.Errorf("proxy type: got %v, want hysteria2", proxy["type"])
 		}
-		if proxy["name"] != "vibe-friend-node" {
-			t.Errorf("proxy name: got %v, want vibe-friend-node", proxy["name"])
+		if proxy["name"] != "vibe-private-node" {
+			t.Errorf("proxy name: got %v, want vibe-private-node", proxy["name"])
 		}
 		if proxy["server"] != "203.0.113.50" {
 			t.Errorf("proxy server: got %v", proxy["server"])
@@ -182,8 +182,8 @@ rules:
 	})
 
 	t.Run("adds_vide_proxy", func(t *testing.T) {
-		if !strings.Contains(mergedStr, "vibe-friend-node") {
-			t.Error("should add vibe-friend-node proxy")
+		if !strings.Contains(mergedStr, "vibe-private-node") {
+			t.Error("should add vibe-private-node proxy")
 		}
 	})
 
