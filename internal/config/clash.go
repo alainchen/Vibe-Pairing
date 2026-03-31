@@ -23,10 +23,10 @@ type ClashConfig struct {
 // that can be merged into an existing Clash configuration.
 //
 // Architecture:
-//   App -> Clash(vibe-pairing group) -> L1(Company/Home) -> Hysteria2(Friend) -> Internet
+//   App -> Clash(vibe-pairing group) -> L1(Gateway) -> Hysteria2(Remote L2 Node) -> Internet
 //
 // For home users with Clash, this adds:
-//   - A Hysteria2 proxy entry pointing to friend's server
+//   - A Hysteria2 proxy entry pointing to the remote server
 //   - A proxy-group "vibe-pairing" with the nested chain
 //   - Process/domain rules for selective routing
 func GenerateClashConfig(cfg *UserConfig) (*ClashConfig, error) {
@@ -117,9 +117,9 @@ func buildClashProxies(cfg *UserConfig) []map[string]interface{} {
 	node := cfg.PrivateNode
 	proxies := []map[string]interface{}{}
 
-	// Hysteria2 proxy to friend's server
+	// Hysteria2 proxy to remote L2 server
 	hy2 := map[string]interface{}{
-		"name":             "vibe-friend-node",
+		"name":             "vibe-private-node",
 		"type":             "hysteria2",
 		"server":           node.Server,
 		"port":             node.Port,
@@ -143,7 +143,7 @@ func buildClashProxyGroups(cfg *UserConfig) []map[string]interface{} {
 		{
 			"name":    "vibe-pairing",
 			"type":    "select",
-			"proxies": []string{"vibe-friend-node", "DIRECT"},
+			"proxies": []string{"vibe-private-node", "DIRECT"},
 		},
 	}
 

@@ -36,7 +36,7 @@ type SingboxRoute struct {
 
 // GenerateSingboxConfig generates a complete sing-box JSON configuration
 // that implements the nested proxy chain:
-//   App -> TUN -> Hysteria2(Friend's Home) --detour--> Direct(Company Gateway) -> Internet
+//   App -> TUN -> Hysteria2(Remote L2 Node) --detour--> Direct(L1 Gateway) -> Internet
 func GenerateSingboxConfig(cfg *UserConfig) (*SingboxConfig, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("user config is nil")
@@ -163,7 +163,7 @@ func buildInbounds(cfg *UserConfig) []interface{} {
 func buildOutbounds(cfg *UserConfig) []interface{} {
 	node := cfg.PrivateNode
 
-	// L2: Private proxy (Friend's home node)
+	// L2: Private proxy (Remote residential node)
 	privateOutbound := map[string]interface{}{
 		"type":        node.Protocol,
 		"tag":         "vibe-private",
