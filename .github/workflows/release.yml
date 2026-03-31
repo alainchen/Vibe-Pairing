@@ -68,7 +68,7 @@ jobs:
             build_cmd: wails3 task build
             zipfile: vibe-gui-linux-amd64.zip
           - os: macos-latest
-            build_cmd: wails3 task build:universal
+            build_cmd: wails3 task darwin:package:universal
             zipfile: vibe-gui-macos-universal.zip
 
     runs-on: ${{ matrix.os }}
