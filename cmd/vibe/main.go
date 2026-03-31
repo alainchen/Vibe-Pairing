@@ -13,11 +13,12 @@ import (
 	"github.com/AlainChen/vibe-pairing/internal/probe"
 	vibrt "github.com/AlainChen/vibe-pairing/internal/runtime"
 	"github.com/AlainChen/vibe-pairing/internal/security"
+	vibeServer "github.com/AlainChen/vibe-pairing/internal/server"
 
 	"gopkg.in/yaml.v3"
 )
 
-const version = "0.3.0"
+const version = "0.5.0-dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -46,6 +47,8 @@ func main() {
 		cmdLaunch()
 	case "api":
 		vibrt.RunAPIServer()
+	case "server":
+		cmdServerDeploy()
 	case "version":
 		fmt.Printf("vibe-pairing v%s\n", version)
 	case "help", "-h", "--help":
@@ -74,6 +77,7 @@ Commands:
   run         Start sing-box tunnel (auto-downloads sing-box)
   launch      One-click: tunnel -> audit -> fix -> launch app
   api         Start JSON-RPC server for GUI (stdin/stdout)
+  server      Deploy Hysteria2 server (docker or native)
   version     Print version information
   help        Show this help message
 
@@ -578,3 +582,68 @@ func cmdLaunch() {
 		os.Exit(1)
 	}
 }
+
+func cmdServerDeploy() {
+	mode := "docker"
+	port := 443
+	password := ""
+	domain := ""
+
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--mode":
+			if i+1 < len(args) {
+				mode = args[i+1]
+				i++
+			}
+		case "--port":
+			if i+1 < len(args) {
+				fmt.Sscanf(args[i+1], "%d", &port)
+				i++
+			}
+		case "--password":
+			if i+1 < len(args) {
+				password = args[i+1]
+				i++
+			}
+		case "--domain":
+			if i+1 < len(args) {
+				domain = args[i+1]
+				i++
+			}
+		}
+	}
+
+	// Import at runtime to avoid circular dependency
+	opts := &vibeServer.DeployOptions{
+		Mode:     mode,
+		Port:     port,
+		Password: password,
+		Domain:   domain,
+	}
+
+	fmt.Println("Vibe-Pairing Server Deployment")
+	fmt.Printf("Mode: %s | Port: %d\n\n", opts.Mode, opts.Port)
+
+	result := vibeServer.Deploy(opts)
+	if !result.Success {
+		fmt.Fprintf(os.Stderr, "Deployment failed: %s\n", result.Error)
+		os.Exit(1)
+	}
+
+	fmt.Println("\n========================================")
+	fmt.Println("  Vibe-Pairing Server Ready!")
+	fmt.Println("========================================")
+	fmt.Printf("\nServer:   %s\n", result.Server)
+	fmt.Printf("Port:     %d\n", result.Port)
+	fmt.Printf("Password: %s\n", result.Password)
+	fmt.Printf("SNI:      %s\n", result.SNI)
+	fmt.Printf("\nClient config:\n")
+	fmt.Printf("  private_node:\n")
+	fmt.Printf("    server: \"%s\"\n", result.Server)
+	fmt.Printf("    port: %d\n", result.Port)
+	fmt.Printf("    password: \"%s\"\n", result.Password)
+	fmt.Printf("    sni: \"%s\"\n", result.SNI)
+}
+
