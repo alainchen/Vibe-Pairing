@@ -10,7 +10,7 @@
 
 ---
 
-## 当前痛点 (v0.5.0)
+## 当前痛点 (v0.6.0)
 
 > [!WARNING]
 > 以下步骤对非技术人员来说仍然很困难。v1.0 目标是做成一键安装包。
@@ -30,7 +30,14 @@
 
 ### 确认公网 IP
 
-在朋友电脑上打开浏览器访问 https://ipinfo.io ，记下 IP 地址。
+在朋友电脑上打开浏览器访问 <https://ipinfo.io> ，记下 IP 地址。
+
+或者直接用 Vibe-Pairing 自动检测（推荐）：
+
+```bash
+vibe server check --port 443
+# 自动检测: 公网IP / NAT类型 / CGNAT / 防火墙 / STUN自检 / UPnP
+```
 
 然后在 CMD 中运行：
 
@@ -60,7 +67,8 @@ vibe.exe server deploy --mode native --port 443
 ```
 
 输出会显示：
-```
+
+```text
 Server:   x.x.x.x
 Port:     443
 Password: xxxxxxxxxx
@@ -154,16 +162,17 @@ curl ipinfo.io
 
 | 症状 | 原因 | 解决 |
 | --- | --- | --- |
-| 连接超时 | UDP 端口没开 | 检查路由器端口映射 + 防火墙 |
+| 连接超时 | UDP 端口没开 | 运行 `vibe server check --port 443` 自动诊断 |
 | TLS 握手失败 | SNI 配错 | 确认 sni 是 www.microsoft.com |
 | 连上但断线 | 运营商 QoS 限速 UDP | 换端口 (8443/50000) |
 | IP 没变 | 隧道没走 L2 | 检查 sing-box 配置的 detour |
+| DNS 泄漏 | DNS 走了本地 ISP | 确认 DNS 配置使用 DoH (v0.6.0 已默认) |
 
 ---
 
 ## v1.0 目标：一键安装包
 
-```
+```text
 未来体验:
   1. 朋友下载 vibe-server-setup.exe
   2. 双击安装，自动配置防火墙 + 开机自启

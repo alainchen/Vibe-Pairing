@@ -5,7 +5,7 @@
 
 ---
 
-## v0.5.0-dev: Current Sprint
+## v0.6.0: Current Release (2026-04-01)
 
 ### Phase A: Code-Only ✅
 - [x] `vibe server deploy` Go subcommand (Docker + native)
@@ -13,27 +13,24 @@
 - [x] TrafficChart component (SVG sparkline + Events)
 - [x] Windows manifest (requireAdministrator for TUN)
 - [x] Debug/Diagnostics page (6-step suite + TCP Ping + DNS Lookup + HTTP test)
-- [x] GUI: Clash merge 模式支持（Config 页面选 singbox/clash/merge）
-- [x] GUI: Network Environment 检测 + Open Firewall 按钮
-- [ ] GUI: Server 端简化部署面板
-
-### Server-Side (朋友家 PC)
-
-- [x] 自动开 Windows 防火墙 UDP 端口 (`netsh advfirewall`) + Linux (firewalld/iptables)
-- [x] 自动检测公网 IP / NAT 类型 / CGNAT
-- [x] STUN 自检 — 验证端口转发是否正确（RFC 5389 纯 Go 实现）
-- [x] 路由器端口映射 (UPnP via miniupnpc)
-- [x] `vibe server check` 子命令 (7 步诊断)
-- [ ] DDNS 配置引导
-- [ ] 开机自启 (计划任务 / 服务)
-- [ ] 一键安装包 (vibe-server-setup.exe) ← v1.0 目标
-
-详见 [docs/SERVER_DEPLOY_HOME.md](docs/SERVER_DEPLOY_HOME.md)
+- [x] GUI: Clash Merge mode (Config page: singbox/clash/merge selector)
+- [x] GUI: Network Environment check + Open Firewall button
+- [x] Auto firewall: Windows `netsh` + Linux `firewalld`/`iptables`
+- [x] NAT detection: public IP / NAT type / CGNAT check
+- [x] STUN self-test: RFC 5389 pure Go, verify port forwarding
+- [x] UPnP port mapping via miniupnpc
+- [x] `vibe server check` subcommand (7-step diagnostics)
+- [x] DNS anti-leak: Cloudflare DoH default + DoT backup + tunnel routing (7 TDD tests)
+- [x] Fix `app.go` struct field mismatches (`hr.Online`, `hr.Version`, `status.TunnelPID`)
+- [x] CI nightly artifacts: CLI binaries on every push to main (7-day retention)
+- [x] i18n: Vue i18n (en/zh/ja)
+- [x] sysutil: `HideCmdWindow` for Windows
+- [ ] GUI: Server deploy management panel
 
 ### Phase B: 🏠 Build & Package
-
 - [ ] 🏠 `wails3 dev` — verify 6 pages work (Dashboard, Security, Config, Logs, Debug, Settings)
 - [ ] 🏠 `wails3 build` — production .exe / .app
+- [ ] 🏠 Verify v0.6.0 GitHub Release artifacts (check Actions result)
 - [ ] 🏠 NSIS installer (Windows) / DMG (macOS)
 
 ### Phase C: 🌐 E2E Launch Verification
@@ -41,7 +38,7 @@
 > **Each level PASS before proceeding. Any FAIL = stop and fix.**
 
 - [ ] **T-4**: `vibe run` → verify TUN interface + residential IP exit
-- [ ] **T-3**: `vibe check` → 5/5 dimensions green
+- [ ] **T-3**: `vibe check` → 5/5 dimensions green (especially DNS leak)
 - [ ] **T-2**: `curl` through tunnel → API reachability
 - [ ] **T-1**: Browser leak test → zero WebRTC/DNS leaks
 - [ ] **T-0**: Claude Code short session (5 min)
@@ -49,35 +46,53 @@
 
 ---
 
-## Completed (v0.1.0 → v0.4.0)
-- [x] CLI core (11 commands)
-- [x] Config generators (sing-box + Clash) + validation tests
+## v0.7.0: Planned
+
+### Server-Side Hardening
+- [ ] DDNS configuration guide
+- [ ] Boot auto-start (Windows Task Scheduler / Linux systemd)
+- [ ] Multi-node failover
+
+### Client-Side
+- [ ] sing-box `process_name` routing in config generator (for work env without Clash)
+- [ ] Claude Code env var auto-setup (`DISABLE_TELEMETRY=1`, `DISABLE_NONESSENTIAL_TRAFFIC=1`)
+- [ ] OAuth routing verification (ensure platform.claude.com goes through L2)
+
+---
+
+## v1.0.0: Release Goal
+- [ ] NSIS / DMG installer
+- [ ] Homebrew / Scoop packaging
+- [ ] Non-technical user can follow docs to deploy independently
+- [ ] One-click install script (`vibe-server-setup.exe`)
+
+---
+
+## Completed (v0.1.0 → v0.5.x)
+- [x] CLI core (12 commands)
+- [x] Config generators (sing-box + Clash + Merge) + validation tests
 - [x] VideLink AES-GCM + edge case tests
 - [x] 5-dim security audit + Kill Switch FSM
 - [x] OS process isolation (Win Job Object + Linux Pdeathsig)
 - [x] Tunnel FSM (5 states + auto-retry)
 - [x] Wails v3 GUI (6 pages, KeepAlive state persistence, all real IPC)
-- [x] GitHub Actions CI (Win/Mac/Linux)
-- [x] 49+ tests across 7 packages, go vet clean
+- [x] GitHub Actions CI (Win/Mac/Linux) + Release workflow
+- [x] 56+ tests across 7 packages, go vet clean
 - [x] README mermaid diagram, CHANGELOG, Getting Started
-
----
-
-## Post v1.0
-- [ ] Multi-node failover
-- [ ] eBPF process-level routing (Linux)
-- [ ] MCP integration (headless mode)
-- [ ] Light theme
-- [ ] MSIX / Homebrew / Scoop packaging
 
 ---
 
 ## Release & Package
 
 ```bash
-git tag -a v0.5.0 -m "v0.5.0"
-git push origin v0.5.0
-# → .github/workflows/release.yml auto-builds 5 binaries
+# Nightly (every push to main):
+git push origin main
+# → CI uploads CLI artifacts (3 platforms, 7-day retention)
+
+# Formal release:
+git tag -a v0.7.0 -m "v0.7.0: description"
+git push origin v0.7.0
+# → release.yml auto-builds CLI (5 platforms) + GUI (3 platforms) + creates GitHub Release
 ```
 
 See `docs/RELEASE_GUIDE.md` for manual + automated options.
