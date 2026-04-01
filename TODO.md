@@ -12,11 +12,27 @@
 - [x] Toast notification component (glassmorphism + slide animation)
 - [x] TrafficChart component (SVG sparkline + Events)
 - [x] Windows manifest (requireAdministrator for TUN)
+- [x] Debug/Diagnostics page (6-step suite + TCP Ping + DNS Lookup + HTTP test)
+- [ ] GUI: Clash merge 模式支持（Config 页面选 singbox/clash/merge）
+- [ ] GUI: Server 端简化部署面板
+
+### Server-Side Blockers (朋友家 PC)
+
+> **当前最大瓶颈不是 client，是 server 端部署太难。**
+
+- [ ] 自动开 Windows 防火墙 UDP 端口 (`netsh advfirewall`)
+- [ ] 自动检测公网 IP / NAT 类型
+- [ ] DDNS 配置引导
+- [ ] 路由器端口映射检测 (UPnP)
+- [ ] 开机自启 (计划任务 / 服务)
+- [ ] 一键安装包 (vibe-server-setup.exe) ← v1.0 目标
+
+详见 [docs/SERVER_DEPLOY_HOME.md](docs/SERVER_DEPLOY_HOME.md)
 
 ### Phase B: 🏠 Build & Package
-- [ ] 🏠 `wails3 dev` — verify all 5 pages work
+
+- [ ] 🏠 `wails3 dev` — verify 6 pages work (含新 Debug 页)
 - [ ] 🏠 `wails3 build` — production .exe / .app
-- [ ] 🏠 Integrate Toast + TrafficChart into Dashboard
 - [ ] 🏠 NSIS installer (Windows) / DMG (macOS)
 
 ### Phase C: 🌐 E2E Launch Verification
