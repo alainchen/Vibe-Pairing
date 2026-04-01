@@ -6,19 +6,21 @@
 **Vibe-Pairing** — nested proxy tunnel manager (L2/Hysteria2 over L1 gateway) with 5-dimension security audit.  
 **Repo**: `github.com/AlainChen/Vibe-Pairing` (MIT) | **Go** 1.26.1 | **Wails** v3
 
-## Current Status (v0.5.0-dev, 2026-03-31)
+## Current Status (v0.5.6-dev, 2026-04-01)
 
 ### ✅ Completed
-- **CLI**: 11 commands (`generate`, `probe`, `check`, `health`, `run`, `launch`, `api`, `link`, `browser`, `fix-tz`, `server deploy`)
-- **Config**: sing-box JSON + Clash/Mihomo YAML (validated)
+- **CLI**: 12 commands (`generate`, `probe`, `check`, `health`, `run`, `launch`, `api`, `link`, `browser`, `fix-tz`, `server deploy`, `server check`)
+- **Config**: sing-box JSON + Clash/Mihomo YAML + **Clash Merge mode** (auto-detect Clash Verge path)
 - **Security**: 5-dim audit + Kill Switch FSM + OS process isolation (Win/Linux)
 - **Tunnel**: 5-state FSM + exponential backoff auto-retry
-- **GUI**: Wails v3 + Vue3, **all 5 pages wired to real Go IPC** (zero mock data)
+- **GUI**: Wails v3 + Vue3, **6 pages** with KeepAlive (Dashboard, Security, Config, Logs, Debug, Settings)
 - **Components**: Toast notifications + TrafficChart sparkline
-- **Server deploy**: Go subcommand (Docker + native + pure Go self-signed cert)
+- **Server deploy**: Docker + native + self-signed cert + **auto-firewall + NAT detection + STUN self-test + UPnP**
+- **Debug page**: 6-step diagnostics, TCP Ping, DNS Lookup, HTTP Endpoint tester
+- **Config page**: Format selector (sing-box/Clash/Merge) + Network Environment check + Firewall button
 - **CI**: GitHub Actions (Win/Mac/Linux matrix) — all green
-- **Tests**: 45+ tests across 5 packages
-- **Docs**: README (mermaid diagram), CHANGELOG, Getting Started, handoff
+- **Tests**: 49+ tests across 7 packages
+- **Docs**: README, CHANGELOG, Getting Started, Release Guide, Server Deploy Guide, Technical Roadmap
 
 ### ⚠️ Needs Home Machine
 - `wails3 dev` + `wails3 build` verification
@@ -35,10 +37,11 @@
 
 ## Quick Commands
 ```
-go test ./internal/... -v    # All tests (49+, 6 packages)
-go build -o vibe.exe ./cmd/vibe  # CLI
+go test ./...                     # All tests (49+, 7 packages)
+go build -o vibe.exe ./cmd/vibe   # CLI
 cd gui/vibe-pairing-gui && wails3 dev  # GUI
-vibe server deploy --mode docker --port 443  # Server
+vibe server deploy --mode native --port 443  # Deploy
+vibe server check --port 443      # Network self-test (STUN + NAT + UPnP)
 ```
 
 ## Release

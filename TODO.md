@@ -13,17 +13,18 @@
 - [x] TrafficChart component (SVG sparkline + Events)
 - [x] Windows manifest (requireAdministrator for TUN)
 - [x] Debug/Diagnostics page (6-step suite + TCP Ping + DNS Lookup + HTTP test)
-- [ ] GUI: Clash merge 模式支持（Config 页面选 singbox/clash/merge）
+- [x] GUI: Clash merge 模式支持（Config 页面选 singbox/clash/merge）
+- [x] GUI: Network Environment 检测 + Open Firewall 按钮
 - [ ] GUI: Server 端简化部署面板
 
-### Server-Side Blockers (朋友家 PC)
+### Server-Side (朋友家 PC)
 
-> **当前最大瓶颈不是 client，是 server 端部署太难。**
-
-- [ ] 自动开 Windows 防火墙 UDP 端口 (`netsh advfirewall`)
-- [ ] 自动检测公网 IP / NAT 类型
+- [x] 自动开 Windows 防火墙 UDP 端口 (`netsh advfirewall`) + Linux (firewalld/iptables)
+- [x] 自动检测公网 IP / NAT 类型 / CGNAT
+- [x] STUN 自检 — 验证端口转发是否正确（RFC 5389 纯 Go 实现）
+- [x] 路由器端口映射 (UPnP via miniupnpc)
+- [x] `vibe server check` 子命令 (7 步诊断)
 - [ ] DDNS 配置引导
-- [ ] 路由器端口映射检测 (UPnP)
 - [ ] 开机自启 (计划任务 / 服务)
 - [ ] 一键安装包 (vibe-server-setup.exe) ← v1.0 目标
 
@@ -31,7 +32,7 @@
 
 ### Phase B: 🏠 Build & Package
 
-- [ ] 🏠 `wails3 dev` — verify 6 pages work (含新 Debug 页)
+- [ ] 🏠 `wails3 dev` — verify 6 pages work (Dashboard, Security, Config, Logs, Debug, Settings)
 - [ ] 🏠 `wails3 build` — production .exe / .app
 - [ ] 🏠 NSIS installer (Windows) / DMG (macOS)
 
@@ -55,9 +56,9 @@
 - [x] 5-dim security audit + Kill Switch FSM
 - [x] OS process isolation (Win Job Object + Linux Pdeathsig)
 - [x] Tunnel FSM (5 states + auto-retry)
-- [x] Wails v3 GUI (5 pages, all real IPC)
+- [x] Wails v3 GUI (6 pages, KeepAlive state persistence, all real IPC)
 - [x] GitHub Actions CI (Win/Mac/Linux)
-- [x] 45+ tests, go vet clean
+- [x] 49+ tests across 7 packages, go vet clean
 - [x] README mermaid diagram, CHANGELOG, Getting Started
 
 ---
