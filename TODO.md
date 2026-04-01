@@ -27,10 +27,18 @@
 - [x] sysutil: `HideCmdWindow` for Windows
 - [ ] GUI: Server deploy management panel
 
+### 🐛 GUI Bugs (Found 2026-04-01)
+
+- [ ] 🏠 i18n: Vue 模板全部硬编码英文，`$t()` 没用上（6 个页面需要替换）
+- [ ] 🏠 Debug 页: Ping/DNS 诊断行为异常，需确认前端调用的 Go 方法是否正确
+- [ ] 🏠 Config 页: Health Check `context deadline exceeded` 需更友好错误提示
+- [x] deploy-windows.ps1: 密码生成 `Substring` 越界（已修复）
+
 ### Phase B: 🏠 Build & Package
+
 - [ ] 🏠 `wails3 dev` — verify 6 pages work (Dashboard, Security, Config, Logs, Debug, Settings)
 - [ ] 🏠 `wails3 build` — production .exe / .app
-- [ ] 🏠 Verify v0.6.0 GitHub Release artifacts (check Actions result)
+- [ ] 🏠 Verify v0.6.1 GitHub Release artifacts (check Actions result)
 - [ ] 🏠 NSIS installer (Windows) / DMG (macOS)
 
 ### Phase C: 🌐 E2E Launch Verification
