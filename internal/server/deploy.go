@@ -385,14 +385,18 @@ func openFirewallPort(port int) string {
 
 // ServerNetworkResult describes the server's network environment.
 type ServerNetworkResult struct {
-	PublicIP     string `json:"public_ip"`
-	LocalIP      string `json:"local_ip"`
-	BehindNAT    bool   `json:"behind_nat"`
-	NATType      string `json:"nat_type"`
-	UDPBindable  bool   `json:"udp_bindable"`
-	UPnPResult   string `json:"upnp_result"`
-	Firewall     string `json:"firewall"`
-	Suggestions  []string `json:"suggestions"`
+	PublicIP      string   `json:"public_ip"`
+	LocalIP       string   `json:"local_ip"`
+	BehindNAT     bool     `json:"behind_nat"`
+	NATType       string   `json:"nat_type"`
+	UDPBindable   bool     `json:"udp_bindable"`
+	STUNMappedIP  string   `json:"stun_mapped_ip"`
+	STUNMappedPort int     `json:"stun_mapped_port"`
+	STUNResult    string   `json:"stun_result"`
+	PortForwardOK bool     `json:"port_forward_ok"`
+	UPnPResult    string   `json:"upnp_result"`
+	Firewall      string   `json:"firewall"`
+	Suggestions   []string `json:"suggestions"`
 }
 
 // CheckServerNetwork performs a comprehensive server network check.
@@ -440,8 +444,35 @@ func CheckServerNetwork(port int) *ServerNetworkResult {
 		}
 	}
 
-	// 5. Try UPnP automatic port mapping
-	if result.BehindNAT {
+	// 5. STUN self-test: verify external reachability from this port
+	mappedIP, mappedPort, stunErr := stunSelfTest(port)
+	if stunErr != nil {
+		result.STUNResult = fmt.Sprintf("STUN failed: %v", stunErr)
+		result.Suggestions = append(result.Suggestions,
+			"STUN test failed - UDP may be blocked outbound")
+	} else {
+		result.STUNMappedIP = mappedIP
+		result.STUNMappedPort = mappedPort
+		result.STUNResult = fmt.Sprintf("Mapped to %s:%d", mappedIP, mappedPort)
+
+		// Verify port forwarding
+		if mappedPort == port {
+			result.PortForwardOK = true
+			result.Suggestions = append(result.Suggestions,
+				fmt.Sprintf("✅ Port mapping verified: external %s:%d maps correctly", mappedIP, mappedPort))
+		} else {
+			result.Suggestions = append(result.Suggestions,
+				fmt.Sprintf("⚠️ Port mismatch: you listen on %d but external sees %d (symmetric NAT or wrong mapping)", port, mappedPort))
+		}
+
+		if result.PublicIP != "" && mappedIP != result.PublicIP {
+			result.Suggestions = append(result.Suggestions,
+				fmt.Sprintf("⚠️ IP mismatch: public IP is %s but STUN sees %s (multi-layer NAT?)", result.PublicIP, mappedIP))
+		}
+	}
+
+	// 6. Try UPnP automatic port mapping
+	if result.BehindNAT && !result.PortForwardOK {
 		result.UPnPResult = tryUPnPMapping(port)
 		if strings.Contains(result.UPnPResult, "success") {
 			result.Suggestions = append(result.Suggestions,
@@ -449,7 +480,7 @@ func CheckServerNetwork(port int) *ServerNetworkResult {
 		}
 	}
 
-	// 6. Auto-open firewall
+	// 7. Auto-open firewall
 	result.Firewall = openFirewallPort(port)
 
 	return result
@@ -482,4 +513,139 @@ func tryUPnPMapping(port int) string {
 	exec.Command("upnpc", "-a", localIP, portStr, portStr, "TCP").Run()
 
 	return fmt.Sprintf("success: UDP+TCP %d → %s:%d via UPnP: %s", port, localIP, port, strings.TrimSpace(string(out)))
+}
+
+// stunSelfTest sends a STUN Binding Request from the specified local port
+// to a public STUN server and returns the mapped external IP:port.
+// This verifies that UDP can leave and that port mapping is correct.
+func stunSelfTest(port int) (string, int, error) {
+	stunServers := []string{
+		"stun.l.google.com:19302",
+		"stun.cloudflare.com:3478",
+		"stun.stunprotocol.org:3478",
+	}
+
+	// Bind to our server port
+	localAddr, err := net.ResolveUDPAddr("udp4", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return "", 0, fmt.Errorf("resolve local addr: %v", err)
+	}
+
+	conn, err := net.ListenUDP("udp4", localAddr)
+	if err != nil {
+		return "", 0, fmt.Errorf("bind port %d: %v", port, err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+
+	for _, stunServer := range stunServers {
+		stunAddr, err := net.ResolveUDPAddr("udp4", stunServer)
+		if err != nil {
+			continue
+		}
+
+		// Build STUN Binding Request (RFC 5389)
+		// Header: Type(2) + Length(2) + Magic Cookie(4) + Transaction ID(12) = 20 bytes
+		req := make([]byte, 20)
+		req[0] = 0x00 // Binding Request
+		req[1] = 0x01
+		req[2] = 0x00 // Length = 0
+		req[3] = 0x00
+		// Magic cookie: 0x2112A442
+		req[4] = 0x21
+		req[5] = 0x12
+		req[6] = 0xA4
+		req[7] = 0x42
+		// Transaction ID: random 12 bytes
+		txID := make([]byte, 12)
+		rand.Read(txID)
+		copy(req[8:], txID)
+
+		_, err = conn.WriteTo(req, stunAddr)
+		if err != nil {
+			continue
+		}
+
+		// Read response
+		buf := make([]byte, 256)
+		n, _, err := conn.ReadFromUDP(buf)
+		if err != nil {
+			continue
+		}
+
+		// Parse STUN response
+		if n < 20 {
+			continue
+		}
+
+		// Check it's a Binding Response (0x0101)
+		if buf[0] != 0x01 || buf[1] != 0x01 {
+			continue
+		}
+
+		// Parse attributes looking for XOR-MAPPED-ADDRESS (0x0020) or MAPPED-ADDRESS (0x0001)
+		ip, mappedPort, parseErr := parseSTUNResponse(buf[:n])
+		if parseErr != nil {
+			continue
+		}
+
+		return ip, mappedPort, nil
+	}
+
+	return "", 0, fmt.Errorf("all STUN servers failed")
+}
+
+// parseSTUNResponse extracts the mapped address from a STUN Binding Response.
+func parseSTUNResponse(data []byte) (string, int, error) {
+	if len(data) < 20 {
+		return "", 0, fmt.Errorf("response too short")
+	}
+
+	// Magic cookie for XOR
+	magicCookie := []byte{0x21, 0x12, 0xA4, 0x42}
+
+	// Walk attributes starting at byte 20
+	pos := 20
+	for pos+4 <= len(data) {
+		attrType := int(data[pos])<<8 | int(data[pos+1])
+		attrLen := int(data[pos+2])<<8 | int(data[pos+3])
+		pos += 4
+
+		if pos+attrLen > len(data) {
+			break
+		}
+
+		if attrType == 0x0020 { // XOR-MAPPED-ADDRESS
+			if attrLen >= 8 {
+				family := data[pos+1]
+				if family == 0x01 { // IPv4
+					xPort := int(data[pos+2])<<8 | int(data[pos+3])
+					mappedPort := xPort ^ 0x2112
+
+					ip := make([]byte, 4)
+					for i := 0; i < 4; i++ {
+						ip[i] = data[pos+4+i] ^ magicCookie[i]
+					}
+					return fmt.Sprintf("%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]), mappedPort, nil
+				}
+			}
+		} else if attrType == 0x0001 { // MAPPED-ADDRESS (fallback)
+			if attrLen >= 8 {
+				family := data[pos+1]
+				if family == 0x01 { // IPv4
+					mappedPort := int(data[pos+2])<<8 | int(data[pos+3])
+					ip := data[pos+4 : pos+8]
+					return fmt.Sprintf("%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]), mappedPort, nil
+				}
+			}
+		}
+
+		// Align to 4-byte boundary
+		pos += attrLen
+		if attrLen%4 != 0 {
+			pos += 4 - (attrLen % 4)
+		}
+	}
+
+	return "", 0, fmt.Errorf("no mapped address in STUN response")
 }
