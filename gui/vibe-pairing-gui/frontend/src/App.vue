@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed, shallowRef, watch } from 'vue'
 import Dashboard from './views/Dashboard.vue'
 import Security from './views/Security.vue'
 import Config from './views/Config.vue'
@@ -9,6 +9,16 @@ import Toast from './components/Toast.vue'
 
 const currentPage = ref('dashboard')
 const connected = ref(false)
+
+const pageComponents: Record<string, any> = {
+  dashboard: Dashboard,
+  security: Security,
+  config: Config,
+  logs: Logs,
+  settings: Settings,
+}
+
+const currentComponent = computed(() => pageComponents[currentPage.value])
 
 const pages = [
   { id: 'dashboard', icon: '⊞', label: 'Dashboard' },
@@ -47,11 +57,13 @@ const pages = [
       </header>
 
       <main class="content">
-        <Dashboard v-if="currentPage === 'dashboard'" v-model:connected="connected" />
-        <Security v-else-if="currentPage === 'security'" />
-        <Config v-else-if="currentPage === 'config'" />
-        <Logs v-else-if="currentPage === 'logs'" />
-        <Settings v-else-if="currentPage === 'settings'" />
+        <KeepAlive>
+          <component
+            :is="currentComponent"
+            :key="currentPage"
+            v-model:connected="connected"
+          />
+        </KeepAlive>
       </main>
 
       <!-- Global Toast Notifications -->
