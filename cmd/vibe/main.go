@@ -584,6 +584,11 @@ func cmdLaunch() {
 }
 
 func cmdServerDeploy() {
+	if len(os.Args) > 2 && os.Args[2] == "check" {
+		cmdServerCheck()
+		return
+	}
+
 	mode := "docker"
 	port := 443
 	password := ""
@@ -615,7 +620,6 @@ func cmdServerDeploy() {
 		}
 	}
 
-	// Import at runtime to avoid circular dependency
 	opts := &vibeServer.DeployOptions{
 		Mode:     mode,
 		Port:     port,
@@ -635,10 +639,15 @@ func cmdServerDeploy() {
 	fmt.Println("\n========================================")
 	fmt.Println("  Vibe-Pairing Server Ready!")
 	fmt.Println("========================================")
-	fmt.Printf("\nServer:   %s\n", result.Server)
-	fmt.Printf("Port:     %d\n", result.Port)
-	fmt.Printf("Password: %s\n", result.Password)
-	fmt.Printf("SNI:      %s\n", result.SNI)
+	fmt.Printf("\nNetwork:\n")
+	fmt.Printf("  Public IP:  %s\n", result.Server)
+	fmt.Printf("  Local IP:   %s\n", result.LocalIP)
+	fmt.Printf("  NAT Type:   %s\n", result.NATType)
+	fmt.Printf("  Firewall:   %s\n", result.Firewall)
+	fmt.Printf("\nServer:\n")
+	fmt.Printf("  Port:     %d\n", result.Port)
+	fmt.Printf("  Password: %s\n", result.Password)
+	fmt.Printf("  SNI:      %s\n", result.SNI)
 	fmt.Printf("\nClient config:\n")
 	fmt.Printf("  private_node:\n")
 	fmt.Printf("    server: \"%s\"\n", result.Server)
@@ -646,4 +655,24 @@ func cmdServerDeploy() {
 	fmt.Printf("    password: \"%s\"\n", result.Password)
 	fmt.Printf("    sni: \"%s\"\n", result.SNI)
 }
+
+func cmdServerCheck() {
+	port := 443
+	args := os.Args[3:]
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--port" && i+1 < len(args) {
+			fmt.Sscanf(args[i+1], "%d", &port)
+			i++
+		}
+	}
+
+	fmt.Println("Vibe-Pairing Server Network Check")
+	fmt.Println("==================================")
+
+	// Network environment
+	result := vibeServer.CheckServerNetwork(port)
+	data, _ := json.MarshalIndent(result, "", "  ")
+	fmt.Println(string(data))
+}
+
 

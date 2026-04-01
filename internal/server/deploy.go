@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,13 +28,16 @@ type DeployOptions struct {
 
 // DeployResult is the result of a deployment.
 type DeployResult struct {
-	Success  bool   `json:"success"`
-	Server   string `json:"server"`
-	Port     int    `json:"port"`
-	Password string `json:"password"`
-	SNI      string `json:"sni"`
-	Mode     string `json:"mode"`
-	Error    string `json:"error,omitempty"`
+	Success    bool   `json:"success"`
+	Server     string `json:"server"`
+	Port       int    `json:"port"`
+	Password   string `json:"password"`
+	SNI        string `json:"sni"`
+	Mode       string `json:"mode"`
+	LocalIP    string `json:"local_ip,omitempty"`
+	NATType    string `json:"nat_type,omitempty"`
+	Firewall   string `json:"firewall,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
 
 // Deploy runs the full server deployment pipeline.
@@ -51,19 +55,36 @@ func Deploy(opts *DeployOptions) *DeployResult {
 	installDir := getInstallDir()
 	os.MkdirAll(installDir, 0755)
 
-	// Generate Hysteria2 config
+	// Step 1: Network environment check
+	publicIP := detectPublicIP()
+	localIP := detectLocalIP()
+	natType := "unknown"
+	if publicIP != "" && localIP != "" {
+		if publicIP == localIP {
+			natType = "none (direct public IP)"
+		} else if strings.HasPrefix(localIP, "100.") {
+			natType = "carrier-grade NAT (CGNAT) - contact ISP for public IP"
+		} else {
+			natType = fmt.Sprintf("home-router (%s → %s) - port forwarding required", localIP, publicIP)
+		}
+	}
+
+	// Step 2: Auto-open firewall
+	fwResult := openFirewallPort(opts.Port)
+
+	// Step 3: Generate Hysteria2 config
 	if err := generateHysteriaConfig(installDir, opts); err != nil {
 		return &DeployResult{Error: fmt.Sprintf("config generation failed: %v", err)}
 	}
 
-	// Generate self-signed cert if no domain
+	// Step 4: Generate self-signed cert if no domain
 	if opts.Domain == "" {
 		if err := generateSelfSignedCert(installDir); err != nil {
 			return &DeployResult{Error: fmt.Sprintf("cert generation failed: %v", err)}
 		}
 	}
 
-	// Deploy based on mode
+	// Step 5: Deploy based on mode
 	var err error
 	switch opts.Mode {
 	case "docker":
@@ -80,11 +101,14 @@ func Deploy(opts *DeployOptions) *DeployResult {
 
 	return &DeployResult{
 		Success:  true,
-		Server:   detectPublicIP(),
+		Server:   publicIP,
 		Port:     opts.Port,
 		Password: opts.Password,
 		SNI:      "www.microsoft.com",
 		Mode:     opts.Mode,
+		LocalIP:  localIP,
+		NATType:  natType,
+		Firewall: fwResult,
 	}
 }
 
@@ -298,10 +322,164 @@ func detectPlatform() string {
 }
 
 func detectPublicIP() string {
-	cmd := exec.Command("curl", "-s", "https://api.ipify.org")
+	cmd := exec.Command("curl", "-s", "--max-time", "5", "https://api.ipify.org")
 	output, err := cmd.Output()
 	if err != nil {
 		return "<your-server-ip>"
 	}
 	return strings.TrimSpace(string(output))
+}
+
+func detectLocalIP() string {
+	conn, err := net.Dial("udp", "8.8.8.8:80")
+	if err != nil {
+		return ""
+	}
+	defer conn.Close()
+	localAddr := conn.LocalAddr().(*net.UDPAddr)
+	return localAddr.IP.String()
+}
+
+func openFirewallPort(port int) string {
+	switch runtime.GOOS {
+	case "windows":
+		ruleName := fmt.Sprintf("Vibe-Pairing Hysteria2 %d", port)
+		// UDP rule
+		cmd := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
+			"name="+ruleName+" UDP",
+			"dir=in", "action=allow", "protocol=UDP",
+			fmt.Sprintf("localport=%d", port))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Sprintf("firewall UDP failed: %s", strings.TrimSpace(string(out)))
+		}
+		// TCP rule
+		cmd2 := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
+			"name="+ruleName+" TCP",
+			"dir=in", "action=allow", "protocol=TCP",
+			fmt.Sprintf("localport=%d", port))
+		if out, err := cmd2.CombinedOutput(); err != nil {
+			return fmt.Sprintf("firewall TCP failed: %s", strings.TrimSpace(string(out)))
+		}
+		return fmt.Sprintf("opened port %d (UDP+TCP) via netsh", port)
+
+	case "linux":
+		// Try firewalld first, then iptables
+		cmd := exec.Command("firewall-cmd", "--add-port", fmt.Sprintf("%d/udp", port), "--permanent")
+		if out, err := cmd.CombinedOutput(); err == nil {
+			exec.Command("firewall-cmd", "--add-port", fmt.Sprintf("%d/tcp", port), "--permanent").Run()
+			exec.Command("firewall-cmd", "--reload").Run()
+			return fmt.Sprintf("opened port %d via firewalld: %s", port, strings.TrimSpace(string(out)))
+		}
+		// Fallback to iptables
+		cmd2 := exec.Command("iptables", "-A", "INPUT", "-p", "udp", "--dport", fmt.Sprintf("%d", port), "-j", "ACCEPT")
+		if out, err := cmd2.CombinedOutput(); err != nil {
+			return fmt.Sprintf("iptables failed: %s", strings.TrimSpace(string(out)))
+		}
+		exec.Command("iptables", "-A", "INPUT", "-p", "tcp", "--dport", fmt.Sprintf("%d", port), "-j", "ACCEPT").Run()
+		return fmt.Sprintf("opened port %d via iptables", port)
+
+	default:
+		return "firewall auto-config not supported on " + runtime.GOOS
+	}
+}
+
+// ServerNetworkResult describes the server's network environment.
+type ServerNetworkResult struct {
+	PublicIP     string `json:"public_ip"`
+	LocalIP      string `json:"local_ip"`
+	BehindNAT    bool   `json:"behind_nat"`
+	NATType      string `json:"nat_type"`
+	UDPBindable  bool   `json:"udp_bindable"`
+	UPnPResult   string `json:"upnp_result"`
+	Firewall     string `json:"firewall"`
+	Suggestions  []string `json:"suggestions"`
+}
+
+// CheckServerNetwork performs a comprehensive server network check.
+func CheckServerNetwork(port int) *ServerNetworkResult {
+	result := &ServerNetworkResult{NATType: "unknown"}
+
+	// 1. Public IP
+	result.PublicIP = detectPublicIP()
+
+	// 2. Local IP
+	result.LocalIP = detectLocalIP()
+
+	// 3. NAT detection
+	if result.PublicIP != "" && result.LocalIP != "" {
+		if result.PublicIP == result.LocalIP {
+			result.BehindNAT = false
+			result.NATType = "none (direct public IP)"
+			result.Suggestions = append(result.Suggestions, "Direct public IP - ideal for server deployment")
+		} else if strings.HasPrefix(result.LocalIP, "100.") {
+			result.BehindNAT = true
+			result.NATType = "carrier-grade NAT (CGNAT)"
+			result.Suggestions = append(result.Suggestions,
+				"CGNAT detected - cannot host server without ISP providing public IP",
+				"Contact ISP to request a static public IP",
+				"Alternative: use a cloud VPS instead of home PC")
+		} else {
+			result.BehindNAT = true
+			result.NATType = fmt.Sprintf("home-router (%s → %s)", result.LocalIP, result.PublicIP)
+			result.Suggestions = append(result.Suggestions,
+				fmt.Sprintf("Port forward UDP+TCP %d from router to %s", port, result.LocalIP),
+				"Or enable UPnP on router for automatic mapping")
+		}
+	}
+
+	// 4. UDP port bind test
+	udpAddr, err := net.ResolveUDPAddr("udp", fmt.Sprintf(":%d", port))
+	if err == nil {
+		listener, err := net.ListenUDP("udp", udpAddr)
+		if err == nil {
+			listener.Close()
+			result.UDPBindable = true
+		} else {
+			result.Suggestions = append(result.Suggestions,
+				fmt.Sprintf("UDP port %d is in use or blocked: %v", port, err))
+		}
+	}
+
+	// 5. Try UPnP automatic port mapping
+	if result.BehindNAT {
+		result.UPnPResult = tryUPnPMapping(port)
+		if strings.Contains(result.UPnPResult, "success") {
+			result.Suggestions = append(result.Suggestions,
+				"UPnP port mapping succeeded - router automatically configured!")
+		}
+	}
+
+	// 6. Auto-open firewall
+	result.Firewall = openFirewallPort(port)
+
+	return result
+}
+
+// tryUPnPMapping attempts to add a UPnP port mapping on the router.
+func tryUPnPMapping(port int) string {
+	localIP := detectLocalIP()
+	if localIP == "" {
+		return "skip: cannot detect local IP"
+	}
+
+	portStr := fmt.Sprintf("%d", port)
+
+	// Try upnpc (miniupnpc) if available
+	// UDP mapping
+	cmd := exec.Command("upnpc", "-a", localIP, portStr, portStr, "UDP")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		// Try alternative command name
+		cmd2 := exec.Command("miniupnpc", "-a", localIP, portStr, portStr, "UDP")
+		out2, err2 := cmd2.CombinedOutput()
+		if err2 != nil {
+			return fmt.Sprintf("UPnP not available (install miniupnpc for auto-mapping): %s", strings.TrimSpace(string(out)))
+		}
+		out = out2
+	}
+
+	// TCP mapping
+	exec.Command("upnpc", "-a", localIP, portStr, portStr, "TCP").Run()
+
+	return fmt.Sprintf("success: UDP+TCP %d → %s:%d via UPnP: %s", port, localIP, port, strings.TrimSpace(string(out)))
 }
