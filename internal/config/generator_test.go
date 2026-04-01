@@ -216,3 +216,100 @@ func TestGenerateJSON_PortHopping(t *testing.T) {
 		t.Error("port hopping range should be present in config")
 	}
 }
+
+// DNS Anti-Leak Tests
+// These verify that DNS queries never leak to the system/ISP resolver.
+
+func TestDNSAntiLeak_DefaultEncryptedDNS(t *testing.T) {
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "1.2.3.4",
+			Port:     443,
+			Password: "test",
+			Protocol: "hysteria2",
+		},
+		// No DNS config — should use secure defaults
+	}
+
+	jsonBytes, err := GenerateJSON(cfg)
+	if err != nil {
+		t.Fatalf("GenerateJSON failed: %v", err)
+	}
+	jsonStr := string(jsonBytes)
+
+	t.Run("default_dns_is_encrypted_doh", func(t *testing.T) {
+		if !strings.Contains(jsonStr, "https://1.1.1.1/dns-query") {
+			t.Error("default DNS should be Cloudflare DoH (https://1.1.1.1/dns-query), not plain DNS")
+		}
+	})
+
+	t.Run("has_backup_dot_server", func(t *testing.T) {
+		if !strings.Contains(jsonStr, "tls://8.8.8.8") {
+			t.Error("should have DoT backup DNS server (tls://8.8.8.8)")
+		}
+	})
+
+	t.Run("dns_routed_through_tunnel", func(t *testing.T) {
+		// Both dns-remote and dns-remote-backup must route via the tunnel
+		if !strings.Contains(jsonStr, `"dns-remote"`) {
+			t.Error("should have dns-remote server tag")
+		}
+		if !strings.Contains(jsonStr, `"dns-remote-backup"`) {
+			t.Error("should have dns-remote-backup server tag")
+		}
+		// The detour must be vibe-private (through tunnel), not direct
+		var parsed map[string]interface{}
+		json.Unmarshal(jsonBytes, &parsed)
+		dnsSection := parsed["dns"].(map[string]interface{})
+		servers := dnsSection["servers"].([]interface{})
+		for _, s := range servers {
+			srv := s.(map[string]interface{})
+			tag := srv["tag"].(string)
+			if tag == "dns-remote" || tag == "dns-remote-backup" {
+				detour, ok := srv["detour"].(string)
+				if !ok || detour != "vibe-private" {
+					t.Errorf("DNS server %s must detour through 'vibe-private' (tunnel), got: %s", tag, detour)
+				}
+			}
+		}
+	})
+
+	t.Run("final_dns_is_remote_not_local", func(t *testing.T) {
+		var parsed SingboxConfig
+		json.Unmarshal(jsonBytes, &parsed)
+		if parsed.DNS.Final != "dns-remote" {
+			t.Errorf("DNS final should be 'dns-remote' (encrypted), not '%s' — prevents ISP DNS leak", parsed.DNS.Final)
+		}
+	})
+
+	t.Run("dns_local_not_final", func(t *testing.T) {
+		var parsed SingboxConfig
+		json.Unmarshal(jsonBytes, &parsed)
+		if parsed.DNS.Final == "dns-local" {
+			t.Error("dns-local must NOT be the final resolver — that leaks DNS to system/ISP")
+		}
+	})
+}
+
+func TestDNSAntiLeak_CustomRemoteDNS(t *testing.T) {
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "1.2.3.4",
+			Port:     443,
+			Password: "test",
+			Protocol: "hysteria2",
+		},
+		DNS: DNSConfig{
+			RemoteDNS: "https://dns.quad9.net/dns-query",
+		},
+	}
+
+	jsonBytes, err := GenerateJSON(cfg)
+	if err != nil {
+		t.Fatalf("GenerateJSON failed: %v", err)
+	}
+
+	if !strings.Contains(string(jsonBytes), "dns.quad9.net") {
+		t.Error("custom remote DNS should be respected in config")
+	}
+}

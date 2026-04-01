@@ -668,8 +668,8 @@ func (a *App) RunDiagnostics(server string, port int, sni string) []DiagnosticRe
 		hr := a.CheckHealth(server, port, sni)
 		results = append(results, DiagnosticResult{
 			Name:     "Hysteria2 Handshake",
-			Status:   statusIf(hr.Online),
-			Detail:   fmt.Sprintf("Online: %v, RTT: %dms, Version: %s", hr.Online, hr.RTT, hr.Version),
+			Status:   statusIf(hr.Status != "" && hr.Error == ""),
+			Detail:   fmt.Sprintf("Status: %s, RTT: %dms", hr.Status, hr.RTT),
 			Duration: int(time.Since(start).Milliseconds()),
 		})
 	}
@@ -678,7 +678,7 @@ func (a *App) RunDiagnostics(server string, port int, sni string) []DiagnosticRe
 	status := a.GetConnectionStatus()
 	tunnelStatus := "disconnected"
 	if status.Connected {
-		tunnelStatus = fmt.Sprintf("connected (PID: %d, IP: %s)", status.TunnelPID, status.IP)
+		tunnelStatus = fmt.Sprintf("connected (PID: %d, IP: %s)", status.PID, status.IP)
 	}
 	results = append(results, DiagnosticResult{
 		Name:   "Tunnel Status",

@@ -75,7 +75,7 @@ func GenerateJSON(cfg *UserConfig) ([]byte, error) {
 	return data, nil
 }
 
-// buildDNS constructs the DNS section with Fake-IP support.
+// buildDNS constructs the DNS section with anti-leak DoH/DoT.
 func buildDNS(cfg *UserConfig) SingboxDNS {
 	fakeIPv4Range := cfg.DNS.FakeIPv4Range
 	if fakeIPv4Range == "" {
@@ -84,27 +84,35 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 
 	remoteDNS := cfg.DNS.RemoteDNS
 	if remoteDNS == "" {
-		remoteDNS = "https://8.8.8.8/dns-query"
+		remoteDNS = "https://1.1.1.1/dns-query"
 	}
 
 	servers := []interface{}{
+		// Primary: encrypted DNS through the tunnel (no leak)
 		map[string]interface{}{
-			"tag":        "dns-remote",
-			"address":    remoteDNS,
-			"detour":     "vibe-private",
-			"strategy":   "prefer_ipv4",
+			"tag":      "dns-remote",
+			"address":  remoteDNS,
+			"detour":   "vibe-private",
+			"strategy": "prefer_ipv4",
+		},
+		// Backup: DoT for resilience
+		map[string]interface{}{
+			"tag":      "dns-remote-backup",
+			"address":  "tls://8.8.8.8",
+			"detour":   "vibe-private",
+			"strategy": "prefer_ipv4",
 		},
 	}
 
 	// Add Fake-IP server if enabled
 	if cfg.DNS.FakeIP {
 		servers = append(servers, map[string]interface{}{
-			"tag":         "dns-fakeip",
-			"address":     "fakeip",
+			"tag":     "dns-fakeip",
+			"address": "fakeip",
 		})
 	}
 
-	// Add local DNS for direct queries
+	// Local DNS ONLY for resolving outbound server addresses (anti-loop)
 	servers = append(servers, map[string]interface{}{
 		"tag":     "dns-local",
 		"address": "local",
@@ -112,7 +120,7 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 	})
 
 	rules := []interface{}{
-		// Hijack all DNS traffic
+		// Route sing-box's own outbound DNS through local (prevent loop)
 		map[string]interface{}{
 			"outbound": "any",
 			"server":   "dns-local",
@@ -126,6 +134,7 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 		})
 	}
 
+	// Default: ALL user DNS goes through encrypted remote (anti-leak)
 	finalDNS := "dns-remote"
 
 	return SingboxDNS{
