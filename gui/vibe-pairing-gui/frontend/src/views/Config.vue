@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { SaveConfig, LoadConfig, ImportVideLink, ExportVideLink, CheckHealth } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import {
+  SaveConfig, LoadConfig, ImportVideLink, ExportVideLink,
+  CheckHealth, GenerateConfig, OpenFirewall, CheckNetworkEnvironment
+} from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 
 const server = ref('')
 const port = ref(443)
@@ -11,6 +14,19 @@ const showPassword = ref(false)
 const testing = ref(false)
 const testResult = ref<string | null>(null)
 const saveStatus = ref<string | null>(null)
+
+// Config generation
+const configFormat = ref('singbox')
+const mergePath = ref('')
+const generateStatus = ref<string | null>(null)
+const generating = ref(false)
+
+// Network environment
+const netCheck = ref<any>(null)
+const checkingNet = ref(false)
+
+// Firewall
+const firewallStatus = ref<string | null>(null)
 
 async function loadSavedConfig() {
   try {
@@ -55,6 +71,49 @@ async function testConnection() {
     testResult.value = `❌ Error: ${err}`
   } finally {
     testing.value = false
+  }
+}
+
+async function generateCfg() {
+  generating.value = true
+  generateStatus.value = null
+  try {
+    const [path, err] = await GenerateConfig(
+      { server: server.value, port: port.value, password: password.value, sni: sni.value },
+      configFormat.value,
+      mergePath.value
+    )
+    if (err) {
+      generateStatus.value = '❌ ' + err
+    } else {
+      generateStatus.value = `✅ Generated: ${path}`
+      setTimeout(() => { generateStatus.value = null }, 5000)
+    }
+  } catch (e) {
+    generateStatus.value = `❌ ${e}`
+  }
+  generating.value = false
+}
+
+async function checkNetwork() {
+  checkingNet.value = true
+  netCheck.value = null
+  try {
+    netCheck.value = await CheckNetworkEnvironment(port.value)
+  } catch (e) {
+    netCheck.value = { detail: `Error: ${e}` }
+  }
+  checkingNet.value = false
+}
+
+async function openFw() {
+  firewallStatus.value = null
+  const err = await OpenFirewall(port.value)
+  if (err) {
+    firewallStatus.value = '❌ ' + err
+  } else {
+    firewallStatus.value = `✅ Firewall opened for port ${port.value} (UDP + TCP)`
+    setTimeout(() => { firewallStatus.value = null }, 5000)
   }
 }
 
@@ -156,6 +215,77 @@ onMounted(() => {
       </div>
     </div>
 
+    <!-- Config Generation -->
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="card-title">Generate Config</div>
+
+      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px;">
+        <label class="input-label" style="margin: 0; white-space: nowrap;">Format:</label>
+        <select v-model="configFormat" class="input-field" style="flex: 1;">
+          <option value="singbox">sing-box (TUN mode)</option>
+          <option value="clash">Clash (standalone)</option>
+          <option value="merge">Clash Merge (合并到现有 Clash Verge)</option>
+        </select>
+      </div>
+
+      <div v-if="configFormat === 'merge'" style="margin-bottom: 12px;">
+        <label class="input-label">Clash Config Path (auto-detect if empty)</label>
+        <input v-model="mergePath" class="input-field" placeholder="Auto-detect from common locations..." />
+        <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+          Will merge L2 proxy into your existing Clash Verge config. No TUN conflict.
+        </div>
+      </div>
+
+      <button class="btn-primary" @click="generateCfg" :disabled="generating || !server">
+        {{ generating ? 'Generating...' : '⚡ Generate' }}
+      </button>
+
+      <div v-if="generateStatus" style="margin-top: 12px; font-size: 12px; font-family: 'JetBrains Mono', monospace;">
+        {{ generateStatus }}
+      </div>
+    </div>
+
+    <!-- Network Environment (Server Mode) -->
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="card-title">Network Environment</div>
+      <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+        <button class="btn-secondary" @click="checkNetwork" :disabled="checkingNet">
+          {{ checkingNet ? 'Checking...' : '🔍 Check NAT / UDP' }}
+        </button>
+        <button class="btn-secondary" @click="openFw">
+          🛡️ Open Firewall (Port {{ port }})
+        </button>
+      </div>
+      <div v-if="firewallStatus" style="margin-bottom: 8px; font-size: 12px;">
+        {{ firewallStatus }}
+      </div>
+      <div v-if="netCheck" class="net-check-result">
+        <div class="net-row">
+          <span class="net-label">Public IP</span>
+          <span class="net-value">{{ netCheck.public_ip || '--' }}</span>
+        </div>
+        <div class="net-row">
+          <span class="net-label">Local IP</span>
+          <span class="net-value">{{ netCheck.local_ip || '--' }}</span>
+        </div>
+        <div class="net-row">
+          <span class="net-label">NAT Type</span>
+          <span class="net-value" :style="{ color: netCheck.behind_nat ? 'var(--warning)' : 'var(--success)' }">
+            {{ netCheck.nat_type }} {{ netCheck.behind_nat ? '(needs port forwarding)' : '(direct)' }}
+          </span>
+        </div>
+        <div class="net-row">
+          <span class="net-label">UDP Port {{ port }}</span>
+          <span class="net-value" :style="{ color: netCheck.udp_reachable ? 'var(--success)' : 'var(--error)' }">
+            {{ netCheck.udp_reachable ? '✅ Bindable' : '❌ Blocked/In Use' }}
+          </span>
+        </div>
+        <div v-if="netCheck.detail" style="margin-top: 8px; font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">
+          {{ netCheck.detail }}
+        </div>
+      </div>
+    </div>
+
     <!-- VideLink Import/Export -->
     <div class="card">
       <div class="card-title">VideLink</div>
@@ -169,3 +299,35 @@ onMounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.net-check-result {
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.net-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.net-row:last-child {
+  border-bottom: none;
+}
+
+.net-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.net-value {
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text-primary);
+}
+</style>
+

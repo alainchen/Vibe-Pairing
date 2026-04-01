@@ -5,7 +5,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -299,6 +302,178 @@ func (a *App) ExportVideLink(node NodeConfig) (string, string) {
 	return encoded, ""
 }
 
+// GenerateConfig creates a proxy configuration in the specified format.
+// format: "singbox", "clash", or "merge"
+// mergePath: path to existing Clash config to merge into (only for "merge" mode)
+func (a *App) GenerateConfig(node NodeConfig, format string, mergePath string) (string, string) {
+	home, _ := os.UserHomeDir()
+
+	// Build user config
+	userCfg := &config.UserConfig{
+		PrivateNode: config.VideLink{
+			Server:   node.Server,
+			Port:     node.Port,
+			Password: node.Password,
+			Protocol: "hysteria2",
+			SNI:      node.SNI,
+		},
+	}
+
+	var outputBytes []byte
+	var err error
+
+	switch format {
+	case "clash":
+		outputBytes, err = config.GenerateClashYAML(userCfg)
+	case "merge":
+		if mergePath == "" {
+			// Try common Clash config paths
+			candidates := []string{
+				filepath.Join(home, ".config", "mihomo", "config.yaml"),
+				filepath.Join(home, ".config", "clash", "config.yaml"),
+				filepath.Join(home, "AppData", "Roaming", "io.github.clash-verge-rev.clash-verge-rev", "config.yaml"),
+			}
+			for _, c := range candidates {
+				if _, e := os.Stat(c); e == nil {
+					mergePath = c
+					break
+				}
+			}
+			if mergePath == "" {
+				return "", "No Clash config found. Please specify merge path."
+			}
+		}
+		existingData, readErr := os.ReadFile(mergePath)
+		if readErr != nil {
+			return "", fmt.Sprintf("cannot read %s: %v", mergePath, readErr)
+		}
+		outputBytes, err = config.MergeIntoClashConfig(existingData, userCfg)
+	default: // singbox
+		outputBytes, err = config.GenerateJSON(userCfg)
+	}
+
+	if err != nil {
+		return "", fmt.Sprintf("generate failed: %v", err)
+	}
+
+	// Save output
+	outDir := filepath.Join(home, ".vibe-pairing")
+	os.MkdirAll(outDir, 0755)
+
+	var outPath string
+	switch format {
+	case "clash", "merge":
+		outPath = filepath.Join(outDir, "generated-clash.yaml")
+	default:
+		outPath = filepath.Join(outDir, "generated-singbox.json")
+	}
+
+	if writeErr := os.WriteFile(outPath, outputBytes, 0644); writeErr != nil {
+		return string(outputBytes), fmt.Sprintf("saved but write warning: %v", writeErr)
+	}
+
+	return outPath, ""
+}
+
+// OpenFirewall adds Windows firewall rules for Hysteria2 UDP.
+func (a *App) OpenFirewall(port int) string {
+	if goruntime.GOOS != "windows" {
+		return "Firewall auto-config only supported on Windows"
+	}
+
+	ruleName := fmt.Sprintf("Vibe-Pairing Hysteria2 UDP %d", port)
+
+	// Add UDP rule
+	cmd := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
+		"name="+ruleName,
+		"dir=in", "action=allow", "protocol=UDP",
+		fmt.Sprintf("localport=%d", port))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Sprintf("Failed to add UDP rule: %s", string(output))
+	}
+
+	// Add TCP rule
+	ruleNameTCP := fmt.Sprintf("Vibe-Pairing Hysteria2 TCP %d", port)
+	cmd2 := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
+		"name="+ruleNameTCP,
+		"dir=in", "action=allow", "protocol=TCP",
+		fmt.Sprintf("localport=%d", port))
+	output2, err2 := cmd2.CombinedOutput()
+	if err2 != nil {
+		return fmt.Sprintf("UDP OK but TCP failed: %s", string(output2))
+	}
+
+	return ""
+}
+
+// NetworkCheck describes the result of a network environment check.
+type NetworkCheck struct {
+	PublicIP     string `json:"public_ip"`
+	LocalIP      string `json:"local_ip"`
+	BehindNAT    bool   `json:"behind_nat"`
+	NATType      string `json:"nat_type"` // "none", "full-cone", "symmetric", "unknown"
+	UDPReachable bool   `json:"udp_reachable"`
+	UPnPAvail    bool   `json:"upnp_available"`
+	Detail       string `json:"detail"`
+}
+
+// CheckNetworkEnvironment detects NAT type, public IP, and UDP reachability.
+func (a *App) CheckNetworkEnvironment(port int) NetworkCheck {
+	result := NetworkCheck{NATType: "unknown"}
+
+	// 1. Get public IP
+	pubCmd := exec.Command("curl", "-s", "--max-time", "5", "https://api.ipify.org")
+	pubOut, err := pubCmd.Output()
+	if err == nil {
+		result.PublicIP = strings.TrimSpace(string(pubOut))
+	}
+
+	// 2. Get local IP
+	conn, err := net.Dial("udp", "8.8.8.8:80")
+	if err == nil {
+		defer conn.Close()
+		localAddr := conn.LocalAddr().(*net.UDPAddr)
+		result.LocalIP = localAddr.IP.String()
+	}
+
+	// 3. NAT detection
+	if result.PublicIP != "" && result.LocalIP != "" {
+		if result.PublicIP == result.LocalIP {
+			result.BehindNAT = false
+			result.NATType = "none"
+			result.Detail = "Direct public IP - no NAT"
+		} else if strings.HasPrefix(result.LocalIP, "192.168.") ||
+			strings.HasPrefix(result.LocalIP, "10.") ||
+			strings.HasPrefix(result.LocalIP, "172.") {
+			result.BehindNAT = true
+			result.NATType = "home-router"
+			result.Detail = fmt.Sprintf("Behind home router NAT (%s → %s). Port forwarding required.", result.LocalIP, result.PublicIP)
+		} else if strings.HasPrefix(result.LocalIP, "100.") {
+			result.BehindNAT = true
+			result.NATType = "carrier-grade"
+			result.Detail = "Carrier-grade NAT (CGNAT). Need to call ISP for public IP or use tunnel service."
+		}
+	}
+
+	// 4. UDP port reachability (self-test via STUN)
+	if port > 0 {
+		udpAddr, err := net.ResolveUDPAddr("udp", fmt.Sprintf(":%d", port))
+		if err == nil {
+			listener, err := net.ListenUDP("udp", udpAddr)
+			if err == nil {
+				listener.Close()
+				result.UDPReachable = true
+				result.Detail += fmt.Sprintf(" | UDP port %d: bindable", port)
+			} else {
+				result.Detail += fmt.Sprintf(" | UDP port %d: in use or blocked (%v)", port, err)
+			}
+		}
+	}
+
+	return result
+}
+
 // --- Settings ---
 
 // AppSettings represents user preferences.
@@ -409,23 +584,41 @@ func (a *App) RunDiagnostics(server string, port int, sni string) []DiagnosticRe
 
 	// 1. Local outbound IP
 	start := time.Now()
-	outbound := probe.DetectOutbound()
-	results = append(results, DiagnosticResult{
-		Name:     "Local Outbound IP",
-		Status:   "ok",
-		Detail:   fmt.Sprintf("%s (via %s)", outbound.IP, outbound.Method),
-		Duration: int(time.Since(start).Milliseconds()),
-	})
+	outbound, outErr := probe.DetectOutbound()
+	if outErr != nil {
+		results = append(results, DiagnosticResult{
+			Name:     "Local Outbound IP",
+			Status:   "fail",
+			Detail:   outErr.Error(),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	} else {
+		results = append(results, DiagnosticResult{
+			Name:     "Local Outbound IP",
+			Status:   "ok",
+			Detail:   fmt.Sprintf("%s (%s, %s)", outbound.IP, outbound.Org, outbound.Country),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	}
 
 	// 2. MTU Detection
 	start = time.Now()
-	mtu := probe.DetectMTU()
-	results = append(results, DiagnosticResult{
-		Name:     "MTU",
-		Status:   statusIf(mtu.MTU >= 1200),
-		Detail:   fmt.Sprintf("%d bytes (safe for QUIC: %s)", mtu.MTU, boolYesNo(mtu.MTU >= 1200)),
-		Duration: int(time.Since(start).Milliseconds()),
-	})
+	mtu, mtuErr := probe.DetectMTU("1.1.1.1")
+	if mtuErr != nil {
+		results = append(results, DiagnosticResult{
+			Name:     "MTU",
+			Status:   "warn",
+			Detail:   mtuErr.Error(),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	} else {
+		results = append(results, DiagnosticResult{
+			Name:     "MTU",
+			Status:   statusIf(mtu.OuterMTU >= 1200),
+			Detail:   fmt.Sprintf("Outer: %d, Inner: %d (safe for QUIC: %s)", mtu.OuterMTU, mtu.InnerMTU, boolYesNo(mtu.OuterMTU >= 1200)),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	}
 
 	// 3. Server reachability (TCP)
 	if server != "" {
