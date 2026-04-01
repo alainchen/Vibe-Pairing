@@ -15,10 +15,10 @@ Write-Host ""
 
 # Auto-generate password
 if (-not $Password) {
-    $bytes = New-Object byte[] 15
+    $bytes = New-Object byte[] 24
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $Password = [Convert]::ToBase64String($bytes) -replace '[+/=]', ''
-    $Password = $Password.Substring(0, 20)
+    $Password = $Password.Substring(0, [Math]::Min($Password.Length, 20))
 }
 
 # Setup directory
