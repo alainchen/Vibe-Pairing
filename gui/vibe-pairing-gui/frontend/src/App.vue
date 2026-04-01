@@ -5,6 +5,7 @@ import Security from './views/Security.vue'
 import Config from './views/Config.vue'
 import Logs from './views/Logs.vue'
 import Settings from './views/Settings.vue'
+import Debug from './views/Debug.vue'
 import Toast from './components/Toast.vue'
 
 const currentPage = ref('dashboard')
@@ -16,6 +17,7 @@ const pageComponents: Record<string, any> = {
   config: Config,
   logs: Logs,
   settings: Settings,
+  debug: Debug,
 }
 
 const currentComponent = computed(() => pageComponents[currentPage.value])
@@ -25,6 +27,7 @@ const pages = [
   { id: 'security', icon: '⛨', label: 'Security' },
   { id: 'config', icon: '⚙', label: 'Config' },
   { id: 'logs', icon: '☰', label: 'Logs' },
+  { id: 'debug', icon: '🔧', label: 'Debug' },
   { id: 'settings', icon: '◎', label: 'Settings' },
 ]
 </script>

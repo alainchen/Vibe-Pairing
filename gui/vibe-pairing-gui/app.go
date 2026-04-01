@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -389,5 +391,186 @@ func ipv6Summary(pass bool, reason string) string {
 		return "IPv6 blocked"
 	}
 	return reason
+}
+
+// --- Diagnostics ---
+
+// DiagnosticResult is a single diagnostic test result.
+type DiagnosticResult struct {
+	Name     string `json:"name"`
+	Status   string `json:"status"` // "ok", "fail", "warn"
+	Detail   string `json:"detail"`
+	Duration int    `json:"duration_ms"`
+}
+
+// RunDiagnostics executes a comprehensive network diagnostic suite.
+func (a *App) RunDiagnostics(server string, port int, sni string) []DiagnosticResult {
+	var results []DiagnosticResult
+
+	// 1. Local outbound IP
+	start := time.Now()
+	outbound := probe.DetectOutbound()
+	results = append(results, DiagnosticResult{
+		Name:     "Local Outbound IP",
+		Status:   "ok",
+		Detail:   fmt.Sprintf("%s (via %s)", outbound.IP, outbound.Method),
+		Duration: int(time.Since(start).Milliseconds()),
+	})
+
+	// 2. MTU Detection
+	start = time.Now()
+	mtu := probe.DetectMTU()
+	results = append(results, DiagnosticResult{
+		Name:     "MTU",
+		Status:   statusIf(mtu.MTU >= 1200),
+		Detail:   fmt.Sprintf("%d bytes (safe for QUIC: %s)", mtu.MTU, boolYesNo(mtu.MTU >= 1200)),
+		Duration: int(time.Since(start).Milliseconds()),
+	})
+
+	// 3. Server reachability (TCP)
+	if server != "" {
+		start = time.Now()
+		addr := fmt.Sprintf("%s:%d", server, port)
+		conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+		if err != nil {
+			results = append(results, DiagnosticResult{
+				Name:     "Server TCP Reachability",
+				Status:   "fail",
+				Detail:   fmt.Sprintf("%s - %v", addr, err),
+				Duration: int(time.Since(start).Milliseconds()),
+			})
+		} else {
+			conn.Close()
+			results = append(results, DiagnosticResult{
+				Name:     "Server TCP Reachability",
+				Status:   "ok",
+				Detail:   fmt.Sprintf("%s - connected", addr),
+				Duration: int(time.Since(start).Milliseconds()),
+			})
+		}
+	}
+
+	// 4. DNS resolution
+	start = time.Now()
+	ips, err := net.LookupHost("api.anthropic.com")
+	if err != nil {
+		results = append(results, DiagnosticResult{
+			Name:     "DNS: api.anthropic.com",
+			Status:   "fail",
+			Detail:   err.Error(),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	} else {
+		results = append(results, DiagnosticResult{
+			Name:     "DNS: api.anthropic.com",
+			Status:   "ok",
+			Detail:   fmt.Sprintf("Resolved to %v", ips),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	}
+
+	// 5. Health check (Hysteria2 handshake)
+	if server != "" {
+		start = time.Now()
+		hr := a.CheckHealth(server, port, sni)
+		results = append(results, DiagnosticResult{
+			Name:     "Hysteria2 Handshake",
+			Status:   statusIf(hr.Online),
+			Detail:   fmt.Sprintf("Online: %v, RTT: %dms, Version: %s", hr.Online, hr.RTT, hr.Version),
+			Duration: int(time.Since(start).Milliseconds()),
+		})
+	}
+
+	// 6. Tunnel status
+	status := a.GetConnectionStatus()
+	tunnelStatus := "disconnected"
+	if status.Connected {
+		tunnelStatus = fmt.Sprintf("connected (PID: %d, IP: %s)", status.TunnelPID, status.IP)
+	}
+	results = append(results, DiagnosticResult{
+		Name:   "Tunnel Status",
+		Status: statusIf(status.Connected),
+		Detail: tunnelStatus,
+	})
+
+	return results
+}
+
+// PingHost measures TCP latency to a host:port.
+func (a *App) PingHost(host string, port int) DiagnosticResult {
+	addr := fmt.Sprintf("%s:%d", host, port)
+	start := time.Now()
+	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	if err != nil {
+		return DiagnosticResult{
+			Name:     "Ping " + addr,
+			Status:   "fail",
+			Detail:   err.Error(),
+			Duration: int(time.Since(start).Milliseconds()),
+		}
+	}
+	conn.Close()
+	return DiagnosticResult{
+		Name:     "Ping " + addr,
+		Status:   "ok",
+		Detail:   fmt.Sprintf("TCP handshake OK"),
+		Duration: int(time.Since(start).Milliseconds()),
+	}
+}
+
+// ResolveDNS resolves a hostname and returns the IPs.
+func (a *App) ResolveDNS(hostname string) DiagnosticResult {
+	start := time.Now()
+	ips, err := net.LookupHost(hostname)
+	if err != nil {
+		return DiagnosticResult{
+			Name:     "DNS: " + hostname,
+			Status:   "fail",
+			Detail:   err.Error(),
+			Duration: int(time.Since(start).Milliseconds()),
+		}
+	}
+	return DiagnosticResult{
+		Name:     "DNS: " + hostname,
+		Status:   "ok",
+		Detail:   fmt.Sprintf("%v", ips),
+		Duration: int(time.Since(start).Milliseconds()),
+	}
+}
+
+// TestEndpoint tests HTTP(S) reachability from the current network.
+func (a *App) TestEndpoint(url string) DiagnosticResult {
+	start := time.Now()
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return DiagnosticResult{
+			Name:     "HTTP: " + url,
+			Status:   "fail",
+			Detail:   err.Error(),
+			Duration: int(time.Since(start).Milliseconds()),
+		}
+	}
+	defer resp.Body.Close()
+	return DiagnosticResult{
+		Name:     "HTTP: " + url,
+		Status:   statusIf(resp.StatusCode < 500),
+		Detail:   fmt.Sprintf("Status %d %s", resp.StatusCode, resp.Status),
+		Duration: int(time.Since(start).Milliseconds()),
+	}
+}
+
+func statusIf(ok bool) string {
+	if ok {
+		return "ok"
+	}
+	return "fail"
+}
+
+func boolYesNo(v bool) string {
+	if v {
+		return "yes"
+	}
+	return "no"
 }
 
