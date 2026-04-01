@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AlainChen/vibe-pairing/internal/config"
+	"github.com/AlainChen/vibe-pairing/internal/sysutil"
 )
 
 // TunnelState represents the current tunnel lifecycle state.
@@ -102,6 +103,7 @@ func (t *Tunnel) Start(userCfg *config.UserConfig) error {
 	t.cancel = cancel
 
 	t.cmd = exec.CommandContext(ctx, binStatus.Path, "run", "-c", configPath)
+	sysutil.HideCmdWindow(t.cmd)
 	
 	lw := &logWriter{f: t.logFile, onLog: t.OnLog}
 	t.cmd.Stdout = lw

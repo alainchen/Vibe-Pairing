@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/AlainChen/vibe-pairing/internal/sysutil"
 )
 
 // MTUResult holds the results of an MTU probe.
@@ -121,6 +123,7 @@ func canSendWithoutFragment(target string, payloadSize int) bool {
 		return false
 	}
 
+	sysutil.HideCmdWindow(cmd)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return false
@@ -159,6 +162,7 @@ func quickPing(target string) error {
 		cmd = exec.Command("ping", "-c", "1", "-W", "3", target)
 	}
 
+	sysutil.HideCmdWindow(cmd)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("ping failed: %w", err)
 	}

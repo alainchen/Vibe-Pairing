@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/AlainChen/vibe-pairing/internal/sysutil"
 )
 
 // AuditResult holds the complete security audit result.
@@ -195,6 +197,7 @@ func getSystemDNSServers() []string {
 	case "windows":
 		cmd := exec.Command("powershell", "-Command",
 			"Get-DnsClientServerAddress -AddressFamily IPv4 | Select-Object -ExpandProperty ServerAddresses")
+		sysutil.HideCmdWindow(cmd)
 		output, err := cmd.Output()
 		if err == nil {
 			for _, line := range strings.Split(string(output), "\n") {
@@ -312,6 +315,7 @@ func checkTimezoneConsistency(ipCountry string) TimezoneCheckResult {
 func getSystemLanguage() string {
 	if runtime.GOOS == "windows" {
 		cmd := exec.Command("powershell", "-Command", "(Get-Culture).Name")
+		sysutil.HideCmdWindow(cmd)
 		output, err := cmd.Output()
 		if err == nil {
 			return strings.TrimSpace(string(output))

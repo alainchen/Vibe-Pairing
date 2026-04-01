@@ -7,9 +7,11 @@ export {
 };
 
 export {
+    AppSettings,
     AuditItem,
     AuditResult,
     ConnectionStatus,
     HealthResult,
-    KillSwitchInfo
+    KillSwitchInfo,
+    NodeConfig
 } from "./models.js";

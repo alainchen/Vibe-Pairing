@@ -78,27 +78,33 @@ Vibe-Pairing Pre-flight Check
 Result: [PASS] Ready
 ```
 
-### 桌面 GUI
+### 桌面 GUI (v0.5.0)
 
-基于 Wails v3 + Vue3 的桌面客户端，5 个页面全部接入真实 Go 后端：
+基于 Wails v3 + Vue3 的跨平台桌面原生客户端已全面竣工：
 
-- **仪表盘**: 一键连接/断开，实时状态，流量统计
-- **安全审计**: 五维检测结果可视化
-- **配置**: 服务器设置，VideLink 导入/导出
-- **日志**: 实时隧道日志流，按类别过滤
-- **设置**: Kill Switch 控制，多语言 (英/中/日)
+- **告别模拟数据**: 5 个页面 100% 真实接入 Go 后端 IPC。
+- **无感静默后台**: 修复了所有命令行弹窗，纯净的后台执行体验。
+- **配置**: 服务器设置，支持 VibeLink 一键导入/导出。
+- **安全与监控**: 实时 SVG 流量图，融合系统级原生 Kill Switch。
 
 ## 快速开始
 
-### 1. 部署远端节点
+### 1. 服务端部署 (远端节点)
 
+为了防护指纹识别，我们采用“无头隐蔽”架构，无任何公开面板。通过内置子命令一键部署：
+
+**Docker 模式 (强烈推荐)**
 ```bash
-# 方式一: Shell 脚本
-cd server && chmod +x deploy-multi.sh && ./deploy-multi.sh
-
-# 方式二: Go 命令
-vibe server deploy --mode docker --port 443
+# 启用 Microsoft SNI 伪装以防止主动探测
+vibe server deploy --mode docker --port 443 --password "your-secret-password" --domain "www.microsoft.com"
 ```
+
+**原生模式 (直接运行)**
+```bash
+vibe server deploy --mode native --port 443 --password "your-secret-password" --domain "www.microsoft.com"
+```
+
+*完整的多平台 (NAS/Linux/Windows) 部署规范，请参阅深入的 [Getting Started](docs/GETTING_STARTED.md)*。
 
 ### 2. 客户端使用
 
@@ -121,9 +127,9 @@ vibe launch --config my-config.yaml --app browser --country JP
 | --- | --- | --- |
 | 配置引擎 | [sing-box](https://github.com/SagerNet/sing-box) | 原生 detour 链，JSON 配置 |
 | 协议 | [Hysteria2](https://github.com/apernet/hysteria) | QUIC/UDP，抗丢包 |
-| 服务端 | Docker + Hysteria2 | 一键部署，host 网络模式 |
+| 服务端 | Docker + Hysteria2 | 内置命令行一键部署，原生 SNI 隐蔽伪装 |
 | 兼容层 | [Mihomo](https://github.com/MetaCubeX/mihomo) | Clash 兼容 YAML 生成 |
-| GUI | [Wails v3](https://wails.io) + Vue3 | Go 直接绑定，跨平台 |
+| GUI 客户端 | [Wails v3](https://wails.io) + Vue3 | 原生全绑定，多语言化 (i18n)，全平台支持 |
 | CI/CD | GitHub Actions | Win/Mac/Linux 矩阵测试 |
 
 ## 安全设计

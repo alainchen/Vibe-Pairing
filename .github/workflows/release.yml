@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-cli:
+    name: Build CLI
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            ext: ""
+          - os: ubuntu-latest
+            goos: linux
+            goarch: arm64
+            ext: ""
+          - os: windows-latest
+            goos: windows
+            goarch: amd64
+            ext: ".exe"
+          - os: macos-latest
+            goos: darwin
+            goarch: amd64
+            ext: ""
+          - os: macos-latest
+            goos: darwin
+            goarch: arm64
+            ext: ""
+
+    runs-on: ${{ matrix.os }}
+    
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Build CLI
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          go build -ldflags="-s -w" -o vibe-cli-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }} ./cmd/vibe/
+
+      - name: Upload CLI Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibe-cli-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: vibe-cli-*
+
+  build-gui:
+    name: Build GUI
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            build_cmd: wails3 task build
+            zipfile: vibe-gui-windows-amd64.zip
+          - os: ubuntu-latest
+            build_cmd: wails3 task build
+            zipfile: vibe-gui-linux-amd64.zip
+          - os: macos-latest
+            build_cmd: wails3 task darwin:package:universal
+            zipfile: vibe-gui-macos-universal.zip
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install System Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev build-essential gcc pkg-config
+
+      - name: Install Wails v3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@latest
+
+      - name: Build GUI Wails
+        working-directory: ./gui/vibe-pairing-gui
+        run: ${{ matrix.build_cmd }}
+
+      - name: Package GUI Binary for Release (Windows)
+        if: runner.os == 'Windows'
+        working-directory: ./gui/vibe-pairing-gui/bin
+        run: Compress-Archive -Path * -DestinationPath ../../../${{ matrix.zipfile }}
+        
+      - name: Package GUI Binary for Release (macOS & Linux)
+        if: runner.os != 'Windows'
+        working-directory: ./gui/vibe-pairing-gui/bin
+        run: zip -r ../../../${{ matrix.zipfile }} ./*
+
+      - name: Upload GUI Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibe-gui-${{ matrix.os }}
+          path: ${{ matrix.zipfile }}
+          
+  release:
+    needs: [build-cli, build-gui]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/
+          merge-multiple: true
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
