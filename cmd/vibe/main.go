@@ -18,7 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const version = "0.5.0-dev"
+const version = "0.6.4"
 
 func main() {
 	if len(os.Args) < 2 {
