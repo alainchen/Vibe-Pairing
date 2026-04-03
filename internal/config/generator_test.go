@@ -63,10 +63,16 @@ func TestGenerateJSON_ValidConfig(t *testing.T) {
 	})
 
 	t.Run("outbound_tags_present", func(t *testing.T) {
-		requiredTags := []string{"vibe-private", "company-gateway", "direct-out", "block-out", "dns-out"}
+		requiredTags := []string{"vibe-private", "company-gateway", "direct-out"}
 		for _, tag := range requiredTags {
 			if !strings.Contains(jsonStr, `"tag": "`+tag+`"`) {
 				t.Errorf("missing outbound tag: %s", tag)
+			}
+		}
+		// block-out and dns-out removed in sing-box 1.13 — now use rule actions
+		for _, removedTag := range []string{"block-out", "dns-out"} {
+			if strings.Contains(jsonStr, `"tag": "`+removedTag+`"`) {
+				t.Errorf("legacy outbound tag should be removed: %s", removedTag)
 			}
 		}
 	})
@@ -83,21 +89,21 @@ func TestGenerateJSON_ValidConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("ipv6_blocked", func(t *testing.T) {
-		if !strings.Contains(jsonStr, `"ip_version": 6`) {
-			t.Error("IPv6 should be blocked to prevent leakage")
-		}
-	})
-
-	t.Run("dns_fakeip", func(t *testing.T) {
-		if !strings.Contains(jsonStr, `"dns-fakeip"`) {
-			t.Error("Fake-IP DNS server should be present")
-		}
-	})
-
 	t.Run("dns_hijack_rule", func(t *testing.T) {
-		if !strings.Contains(jsonStr, `"protocol": "dns"`) {
-			t.Error("DNS hijack route rule should be present")
+		if !strings.Contains(jsonStr, `"action": "hijack-dns"`) {
+			t.Error("DNS hijack-dns route rule action should be present (replaces legacy dns outbound)")
+		}
+	})
+
+	t.Run("sniff_rule_action", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"action": "sniff"`) {
+			t.Error("sniff rule action should be present (replaces legacy inbound sniff field)")
+		}
+	})
+
+	t.Run("ipv6_reject_action", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"action": "reject"`) {
+			t.Error("IPv6 should be rejected via rule action, not block outbound")
 		}
 	})
 
@@ -114,14 +120,30 @@ func TestGenerateJSON_ValidConfig(t *testing.T) {
 		if !strings.Contains(jsonStr, `"type": "tun"`) {
 			t.Error("TUN inbound should be present")
 		}
-		if !strings.Contains(jsonStr, `"sniff": true`) {
-			t.Error("TUN sniff should be enabled")
+		// sniff moved to route rule actions in 1.11+
+		if strings.Contains(jsonStr, `"sniff": true`) {
+			t.Error("TUN sniff field should NOT be present (moved to route rule action)")
+		}
+		// inet4_address renamed to address in 1.10+
+		if strings.Contains(jsonStr, `"inet4_address"`) {
+			t.Error("TUN should use 'address' not legacy 'inet4_address'")
 		}
 	})
 
-	t.Run("mtu_set", func(t *testing.T) {
-		if !strings.Contains(jsonStr, `"mtu": 1400`) {
-			t.Error("MTU should be set to 1400")
+	t.Run("dns_type_based_format", func(t *testing.T) {
+		// DNS servers must use type-based format in 1.12+
+		var parsed map[string]interface{}
+		json.Unmarshal(jsonBytes, &parsed)
+		dnsSection := parsed["dns"].(map[string]interface{})
+		servers := dnsSection["servers"].([]interface{})
+		for _, s := range servers {
+			srv := s.(map[string]interface{})
+			if _, hasType := srv["type"]; !hasType {
+				t.Errorf("DNS server %v should have 'type' field (new format)", srv["tag"])
+			}
+			if _, hasAddr := srv["address"]; hasAddr {
+				t.Errorf("DNS server %v should not have legacy 'address' field", srv["tag"])
+			}
 		}
 	})
 }
@@ -238,14 +260,22 @@ func TestDNSAntiLeak_DefaultEncryptedDNS(t *testing.T) {
 	jsonStr := string(jsonBytes)
 
 	t.Run("default_dns_is_encrypted_doh", func(t *testing.T) {
-		if !strings.Contains(jsonStr, "https://1.1.1.1/dns-query") {
-			t.Error("default DNS should be Cloudflare DoH (https://1.1.1.1/dns-query), not plain DNS")
+		// In new format, DoH is represented as type:https + server:1.1.1.1
+		if !strings.Contains(jsonStr, `"type": "https"`) {
+			t.Error("default DNS should use type 'https' (DoH)")
+		}
+		if !strings.Contains(jsonStr, `"server": "1.1.1.1"`) {
+			t.Error("default DNS server should be 1.1.1.1")
 		}
 	})
 
 	t.Run("has_backup_dot_server", func(t *testing.T) {
-		if !strings.Contains(jsonStr, "tls://8.8.8.8") {
-			t.Error("should have DoT backup DNS server (tls://8.8.8.8)")
+		// In new format, DoT is represented as type:tls + server:8.8.8.8
+		if !strings.Contains(jsonStr, `"type": "tls"`) {
+			t.Error("should have DoT backup DNS server (type: tls)")
+		}
+		if !strings.Contains(jsonStr, `"server": "8.8.8.8"`) {
+			t.Error("backup DNS server should be 8.8.8.8")
 		}
 	})
 

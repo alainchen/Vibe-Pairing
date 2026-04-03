@@ -3,7 +3,51 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"strings"
 )
+
+// parseDNSServer converts a DNS address string (e.g. "https://8.8.8.8/dns-query")
+// to the new sing-box 1.12+ type-based server format.
+func parseDNSServer(address, tag, detour string) map[string]interface{} {
+	result := map[string]interface{}{
+		"tag": tag,
+	}
+	if detour != "" {
+		result["detour"] = detour
+	}
+
+	switch {
+	case strings.HasPrefix(address, "https://"):
+		u, err := url.Parse(address)
+		if err == nil {
+			result["type"] = "https"
+			result["server"] = u.Hostname()
+			if u.Path != "" && u.Path != "/" {
+				result["path"] = u.Path
+			}
+		} else {
+			result["type"] = "https"
+			result["server"] = strings.TrimPrefix(address, "https://")
+		}
+	case strings.HasPrefix(address, "tls://"):
+		result["type"] = "tls"
+		result["server"] = strings.TrimPrefix(address, "tls://")
+	case strings.HasPrefix(address, "quic://"):
+		result["type"] = "quic"
+		result["server"] = strings.TrimPrefix(address, "quic://")
+	case address == "local":
+		result["type"] = "local"
+	case address == "fakeip":
+		result["type"] = "fakeip"
+	default:
+		// Plain IP like "8.8.8.8" → UDP DNS
+		result["type"] = "udp"
+		result["server"] = address
+	}
+
+	return result
+}
 
 // SingboxConfig represents a complete sing-box configuration.
 type SingboxConfig struct {
@@ -29,9 +73,10 @@ type SingboxDNS struct {
 
 // SingboxRoute defines the route section of sing-box config.
 type SingboxRoute struct {
-	Rules             []interface{} `json:"rules"`
-	Final             string        `json:"final"`
-	AutoDetectInterface bool        `json:"auto_detect_interface"`
+	Rules                 []interface{}          `json:"rules"`
+	Final                 string                 `json:"final"`
+	AutoDetectInterface   bool                   `json:"auto_detect_interface"`
+	DefaultDomainResolver map[string]interface{} `json:"default_domain_resolver,omitempty"`
 }
 
 // GenerateSingboxConfig generates a complete sing-box JSON configuration
@@ -76,56 +121,49 @@ func GenerateJSON(cfg *UserConfig) ([]byte, error) {
 }
 
 // buildDNS constructs the DNS section with anti-leak DoH/DoT.
+// Uses sing-box 1.12+ new DNS server format (type-based, not address-based).
 func buildDNS(cfg *UserConfig) SingboxDNS {
 	fakeIPv4Range := cfg.DNS.FakeIPv4Range
 	if fakeIPv4Range == "" {
 		fakeIPv4Range = "198.18.0.0/15"
 	}
 
+	// Parse remote DNS to determine type and server
 	remoteDNS := cfg.DNS.RemoteDNS
 	if remoteDNS == "" {
 		remoteDNS = "https://1.1.1.1/dns-query"
 	}
 
+	remoteServer := parseDNSServer(remoteDNS, "dns-remote", "vibe-private")
+
 	servers := []interface{}{
 		// Primary: encrypted DNS through the tunnel (no leak)
-		map[string]interface{}{
-			"tag":      "dns-remote",
-			"address":  remoteDNS,
-			"detour":   "vibe-private",
-			"strategy": "prefer_ipv4",
-		},
+		remoteServer,
 		// Backup: DoT for resilience
 		map[string]interface{}{
-			"tag":      "dns-remote-backup",
-			"address":  "tls://8.8.8.8",
-			"detour":   "vibe-private",
-			"strategy": "prefer_ipv4",
+			"type":   "tls",
+			"tag":    "dns-remote-backup",
+			"server": "8.8.8.8",
+			"detour": "vibe-private",
 		},
 	}
 
 	// Add Fake-IP server if enabled
 	if cfg.DNS.FakeIP {
 		servers = append(servers, map[string]interface{}{
-			"tag":     "dns-fakeip",
-			"address": "fakeip",
+			"type": "fakeip",
+			"tag":  "dns-fakeip",
 		})
 	}
 
 	// Local DNS ONLY for resolving outbound server addresses (anti-loop)
 	servers = append(servers, map[string]interface{}{
-		"tag":     "dns-local",
-		"address": "local",
-		"detour":  "direct-out",
+		"type":   "local",
+		"tag":    "dns-local",
+		"detour": "direct-out",
 	})
 
-	rules := []interface{}{
-		// Route sing-box's own outbound DNS through local (prevent loop)
-		map[string]interface{}{
-			"outbound": "any",
-			"server":   "dns-local",
-		},
-	}
+	rules := []interface{}{}
 
 	if cfg.DNS.FakeIP {
 		rules = append(rules, map[string]interface{}{
@@ -145,6 +183,7 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 }
 
 // buildInbounds constructs the inbound section (TUN mode).
+// Uses sing-box 1.10+ merged address field and 1.11+ rule-based sniff.
 func buildInbounds(cfg *UserConfig) []interface{} {
 	mtu := cfg.TUN.MTU
 	if mtu <= 0 {
@@ -152,16 +191,14 @@ func buildInbounds(cfg *UserConfig) []interface{} {
 	}
 
 	tunInbound := map[string]interface{}{
-		"type":                     "tun",
-		"tag":                      "tun-in",
-		"interface_name":           "vibe-tun",
-		"mtu":                      mtu,
-		"inet4_address":            "172.19.0.1/30",
-		"auto_route":               true,
-		"strict_route":             true,
-		"sniff":                    true,
-		"sniff_override_destination": true,
-		"stack":                    "system", // Use system stack for Wintun compatibility
+		"type":           "tun",
+		"tag":            "tun-in",
+		"interface_name": "vibe-tun",
+		"mtu":            mtu,
+		"address":        []string{"172.19.0.1/30"},
+		"auto_route":     true,
+		"strict_route":   true,
+		"stack":          "system",
 	}
 
 	return []interface{}{tunInbound}
@@ -206,42 +243,35 @@ func buildOutbounds(cfg *UserConfig) []interface{} {
 		"tag":  "direct-out",
 	}
 
-	// Block outbound for rejected traffic (IPv6, etc.)
-	blockOut := map[string]interface{}{
-		"type": "block",
-		"tag":  "block-out",
-	}
-
-	// DNS outbound
-	dnsOut := map[string]interface{}{
-		"type": "dns",
-		"tag":  "dns-out",
-	}
+	// block and dns outbounds removed in sing-box 1.13 — use rule actions instead
 
 	return []interface{}{
 		privateOutbound,
 		companyGateway,
 		directOut,
-		blockOut,
-		dnsOut,
 	}
 }
 
 // buildRoute constructs the routing rules.
+// Uses sing-box 1.11+ rule actions (sniff, hijack-dns, reject) instead of legacy outbounds.
 func buildRoute(cfg *UserConfig) SingboxRoute {
 	rules := []interface{}{
-		// DNS hijacking: force all DNS through sing-box
+		// Sniff: detect protocol for all inbound traffic (replaces inbound sniff field)
+		map[string]interface{}{
+			"action": "sniff",
+		},
+		// DNS hijacking: intercept DNS and handle via sing-box DNS engine
 		map[string]interface{}{
 			"protocol": "dns",
-			"outbound": "dns-out",
+			"action":   "hijack-dns",
 		},
 	}
 
-	// Block IPv6 to prevent leakage
+	// Block IPv6 to prevent leakage (using reject action, not block outbound)
 	if cfg.Routing.BlockIPv6 {
 		rules = append(rules, map[string]interface{}{
 			"ip_version": 6,
-			"outbound":   "block-out",
+			"action":     "reject",
 		})
 	}
 
@@ -287,5 +317,8 @@ func buildRoute(cfg *UserConfig) SingboxRoute {
 		Rules:               rules,
 		Final:               finalOutbound,
 		AutoDetectInterface: true,
+		DefaultDomainResolver: map[string]interface{}{
+			"server": "dns-local",
+		},
 	}
 }

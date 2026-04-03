@@ -138,8 +138,8 @@ func TestSingboxJSON_ValidStructure(t *testing.T) {
 
 	// Outbounds must have detour chain
 	outbounds, _ := parsed["outbounds"].([]interface{})
-	if len(outbounds) < 4 {
-		t.Errorf("Expected at least 4 outbounds, got %d", len(outbounds))
+	if len(outbounds) < 3 {
+		t.Errorf("Expected at least 3 outbounds (block/dns removed in 1.13), got %d", len(outbounds))
 	}
 
 	// First outbound must be hysteria2 with detour
