@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RunSecurityAudit } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+
+const { t } = useI18n()
 
 interface AuditCheck {
   name: string
@@ -50,9 +53,9 @@ async function runAudit() {
 <template>
   <div class="fade-enter">
     <div class="page-header">
-      <h1 class="page-title">Security Audit</h1>
+      <h1 class="page-title">{{ t('audit.title', 'Security Audit') }}</h1>
       <button class="btn-primary" @click="runAudit" :disabled="loading">
-        {{ loading ? 'Checking...' : 'Run Check' }}
+        {{ loading ? t('connection.connecting', 'Checking...') : t('audit.run', 'Run Check') }}
       </button>
     </div>
 
@@ -83,7 +86,7 @@ async function runAudit() {
           v-if="check.status !== 'pending'"
           :class="['badge', check.status]"
         >
-          {{ check.status.toUpperCase() }}
+          {{ t('audit.' + check.status, check.status.toUpperCase()) }}
         </span>
         <span v-else class="badge" style="background: var(--bg-elevated); color: var(--text-muted);">
           --
@@ -93,10 +96,10 @@ async function runAudit() {
 
     <div v-if="ready !== null" style="margin-top: 20px; text-align: center;">
       <div v-if="ready" style="color: var(--success); font-size: 16px; font-weight: 600;">
-        ✓ Ready - all checks passed
+        ✓ {{ t('audit.ready', 'Ready') }} - {{ t('audit.all_passed', 'all checks passed') }}
       </div>
       <div v-else style="color: var(--warning); font-size: 16px; font-weight: 600;">
-        ⚠ Review warnings above
+        ⚠ {{ t('audit.not_ready', 'Review warnings above') }}
       </div>
     </div>
   </div>

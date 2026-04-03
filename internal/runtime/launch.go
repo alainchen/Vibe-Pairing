@@ -12,6 +12,10 @@ import (
 	"github.com/AlainChen/vibe-pairing/internal/security"
 )
 
+// ensureSingBoxFunc is the function used to check/download sing-box.
+// Tests can override this to avoid real network calls.
+var ensureSingBoxFunc = EnsureSingBox
+
 // LaunchStep represents one step of the launch pipeline.
 type LaunchStep struct {
 	Name    string `json:"name"`
@@ -66,7 +70,7 @@ func LaunchPipeline(opts *LaunchOptions, tunnel *Tunnel, onStep func(step Launch
 
 	// Step 1: Ensure sing-box binary
 	emit("Check sing-box", "running", "")
-	binStatus := EnsureSingBox()
+	binStatus := ensureSingBoxFunc()
 	if !binStatus.Installed {
 		emit("Check sing-box", "failed", binStatus.Error)
 		result.Error = binStatus.Error

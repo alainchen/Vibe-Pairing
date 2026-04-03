@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Events } from '@wailsio/runtime'
+
+const { t } = useI18n()
 
 interface LogEntry {
   time: string
@@ -83,13 +86,13 @@ onUnmounted(() => {
 <template>
   <div class="fade-enter">
     <div class="page-header">
-      <h1 class="page-title">Logs</h1>
+      <h1 class="page-title">{{ t('logs.title', 'Logs') }}</h1>
       <div style="display: flex; gap: 10px; align-items: center;">
-        <input v-model="searchQuery" class="input-field" placeholder="Filter..." style="width: 160px; height: 32px; font-size: 12px;" />
+        <input v-model="searchQuery" class="input-field" :placeholder="t('logs.filter', 'Filter...')" style="width: 160px; height: 32px; font-size: 12px;" />
         <select v-model="filter" class="input-field" style="width: 100px; height: 32px; font-size: 12px;">
-          <option v-for="cat in categories" :key="cat" :value="cat">{{ cat === 'all' ? 'All' : cat }}</option>
+          <option v-for="cat in categories" :key="cat" :value="cat">{{ cat === 'all' ? t('logs.all', 'All') : cat }}</option>
         </select>
-        <button class="btn-secondary" style="height: 32px; padding: 0 12px; font-size: 12px;" @click="clearLogs">Clear</button>
+        <button class="btn-secondary" style="height: 32px; padding: 0 12px; font-size: 12px;" @click="clearLogs">{{ t('logs.clear', 'Clear') }}</button>
       </div>
     </div>
 
@@ -109,7 +112,7 @@ onUnmounted(() => {
         <span style="color: var(--text-secondary);">{{ log.message }}</span>
       </div>
       <div v-if="filteredLogs.length === 0" style="text-align: center; color: var(--text-muted); padding: 24px;">
-        No logs to display
+        {{ t('logs.no_logs', 'No logs to display') }}
       </div>
     </div>
   </div>

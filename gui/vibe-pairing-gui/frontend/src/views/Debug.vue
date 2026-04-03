@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RunDiagnostics, PingHost, ResolveDNS, TestEndpoint } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 import { LoadConfig } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+
+const { t } = useI18n()
 
 interface DiagResult {
   name: string
@@ -97,15 +100,15 @@ function statusColor(status: string): string {
 <template>
   <div class="page-content">
     <div class="page-header">
-      <h2 style="margin: 0;">Diagnostics</h2>
+      <h2 style="margin: 0;">{{ t('debug.title', 'Diagnostics') }}</h2>
       <button class="btn-primary" @click="runFullDiagnostics" :disabled="running">
-        {{ running ? 'Running...' : '▶ Run Full Diagnostics' }}
+        {{ running ? t('debug.running', 'Running...') : '▶ ' + t('debug.run_full', 'Run Full Diagnostics') }}
       </button>
     </div>
 
     <!-- Full Diagnostics Results -->
     <div v-if="results.length > 0" class="card" style="margin-top: 16px;">
-      <div class="card-title">Network Diagnostics</div>
+      <div class="card-title">{{ t('debug.network_diag', 'Network Diagnostics') }}</div>
       <div class="diag-list">
         <div
           v-for="(r, i) in results"
@@ -129,11 +132,11 @@ function statusColor(status: string): string {
     <div class="tools-grid" style="margin-top: 16px;">
       <!-- TCP Ping -->
       <div class="card tool-card">
-        <div class="card-title">TCP Ping</div>
+        <div class="card-title">{{ t('debug.tcp_ping', 'TCP Ping') }}</div>
         <div class="tool-input-row">
           <input
             v-model="customHost"
-            placeholder="host:port (e.g. 1.2.3.4:443)"
+            :placeholder="t('debug.host_placeholder', 'host:port (e.g. 1.2.3.4:443)')"
             class="tool-input"
             @keyup.enter="pingCustomHost"
           />
@@ -146,15 +149,15 @@ function statusColor(status: string): string {
 
       <!-- DNS Lookup -->
       <div class="card tool-card">
-        <div class="card-title">DNS Lookup</div>
+        <div class="card-title">{{ t('debug.dns_lookup', 'DNS Lookup') }}</div>
         <div class="tool-input-row">
           <input
             v-model="customDns"
-            placeholder="domain (e.g. api.anthropic.com)"
+            :placeholder="t('debug.dns_placeholder', 'domain (e.g. api.anthropic.com)')"
             class="tool-input"
             @keyup.enter="resolveCustomDns()"
           />
-          <button class="btn-small" @click="resolveCustomDns()">Resolve</button>
+          <button class="btn-small" @click="resolveCustomDns()">{{ t('debug.resolve', 'Resolve') }}</button>
         </div>
         <div class="preset-tags">
           <span
@@ -172,15 +175,15 @@ function statusColor(status: string): string {
 
     <!-- HTTP Endpoint Test -->
     <div class="card" style="margin-top: 16px;">
-      <div class="card-title">Endpoint Reachability</div>
+      <div class="card-title">{{ t('debug.endpoint', 'Endpoint Reachability') }}</div>
       <div class="tool-input-row">
         <input
           v-model="customUrl"
-          placeholder="URL (e.g. https://api.anthropic.com/)"
+          :placeholder="t('debug.url_placeholder', 'URL (e.g. https://api.anthropic.com/)')"
           class="tool-input"
           @keyup.enter="testCustomUrl()"
         />
-        <button class="btn-small" @click="testCustomUrl()">Test</button>
+        <button class="btn-small" @click="testCustomUrl()">{{ t('debug.test', 'Test') }}</button>
       </div>
       <div class="preset-tags">
         <span

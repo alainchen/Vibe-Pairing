@@ -4,6 +4,7 @@
     "security": "安全审计",
     "config": "配置",
     "logs": "日志",
+    "debug": "诊断",
     "settings": "设置"
   },
   "connection": {
@@ -12,10 +13,14 @@
     "connecting": "连接中...",
     "connect": "连接",
     "disconnect": "断开",
+    "click_to_connect": "点击下方按钮建立安全隧道",
     "ip": "IP 地址",
     "isp": "运营商",
     "rtt": "延迟",
     "uptime": "运行时间"
+  },
+  "dashboard": {
+    "activity": "最近活动"
   },
   "audit": {
     "title": "安全审计",
@@ -29,7 +34,8 @@
     "fail": "未通过",
     "warn": "警告",
     "ready": "就绪",
-    "not_ready": "未就绪"
+    "not_ready": "请检查上方警告项",
+    "all_passed": "所有检查已通过"
   },
   "killswitch": {
     "title": "紧急开关",
@@ -40,19 +46,59 @@
   "config": {
     "title": "配置管理",
     "server": "服务器",
+    "server_connection": "服务器连接",
     "port": "端口",
     "password": "密码",
+    "enter_password": "输入密码",
     "sni": "SNI",
     "save": "保存",
     "test": "测试连接",
-    "import": "导入 VibeLink",
-    "profile": "配置文件"
+    "testing": "测试中...",
+    "import": "导入",
+    "export_vl": "导出当前配置为 VideLink",
+    "profile": "配置文件",
+    "generate": "生成配置",
+    "generate_btn": "生成",
+    "generating": "生成中...",
+    "format": "格式",
+    "merge_desc": "合并到现有 Clash Verge",
+    "clash_path": "Clash 配置路径（留空自动检测）",
+    "auto_detect": "自动检测常见位置...",
+    "merge_note": "将 L2 代理合并到现有 Clash Verge 配置中，不会产生 TUN 冲突。",
+    "network_env": "网络环境",
+    "checking": "检查中...",
+    "check_nat": "检查 NAT / UDP",
+    "open_firewall": "开放防火墙",
+    "public_ip": "公网 IP",
+    "local_ip": "本地 IP",
+    "nat_type": "NAT 类型",
+    "udp_port": "UDP 端口",
+    "needs_forwarding": "（需要端口转发）",
+    "direct": "（直连）",
+    "fill_server": "请填写服务器地址",
+    "timeout_error": "连接超时。服务器可能已离线或被防火墙阻止。",
+    "refused_error": "连接被拒绝。请检查服务器地址和端口。"
   },
   "logs": {
     "title": "日志",
     "clear": "清空",
     "filter": "筛选",
-    "all": "全部"
+    "all": "全部",
+    "no_logs": "暂无日志"
+  },
+  "debug": {
+    "title": "诊断工具",
+    "running": "运行中...",
+    "run_full": "运行完整诊断",
+    "network_diag": "网络诊断",
+    "tcp_ping": "TCP Ping",
+    "dns_lookup": "DNS 查询",
+    "endpoint": "端点可达性",
+    "host_placeholder": "主机:端口 (例如 1.2.3.4:443)",
+    "dns_placeholder": "域名 (例如 api.anthropic.com)",
+    "url_placeholder": "URL (例如 https://api.anthropic.com/)",
+    "resolve": "解析",
+    "test": "测试"
   },
   "settings": {
     "title": "设置",

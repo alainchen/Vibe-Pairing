@@ -3,7 +3,39 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.5.0-dev] - 2026-03-31
+## [0.6.1] - 2026-04-01
+
+### Fixed
+- `deploy-windows.ps1`: Password generation `Substring` out-of-bounds error
+- `app.go`: Struct field mismatches (`hr.Online`, `hr.Version`, `status.TunnelPID`)
+- GUI i18n: All 6 Vue pages now use `$t()` for internationalization (was hardcoded English)
+- Dashboard: `StartTunnel` now reads server config from backend instead of hardcoded demo values
+- Settings: Version display now uses dynamic `appVersion` instead of hardcoded `v0.5.0`
+- Config: Health Check `context deadline exceeded` now shows user-friendly timeout message
+
+### Added
+- CI nightly artifacts: CLI binaries on every push to main (7-day retention)
+
+## [0.6.0] - 2026-04-01
+
+### Added
+- **Debug/Diagnostics page**: 6-step network diagnostic suite + TCP Ping + DNS Lookup + HTTP test
+- **Clash Merge mode**: Config page now supports singbox/clash/merge format selector
+- **Network Environment check**: Public IP, NAT type, CGNAT detection + Open Firewall button
+- **Auto firewall**: Windows `netsh` + Linux `firewalld`/`iptables` auto-configuration
+- **NAT detection**: Public IP / NAT type / CGNAT check
+- **STUN self-test**: RFC 5389 pure Go implementation, verify port forwarding
+- **UPnP port mapping** via miniupnpc
+- **`vibe server check`**: 7-step server diagnostics subcommand
+- **DNS anti-leak**: Cloudflare DoH default + DoT backup + tunnel routing (7 TDD tests)
+- **sysutil**: `HideCmdWindow` for Windows (zero console popups)
+
+### Changed
+- GUI expanded from 5 to 6 pages (added Debug)
+- KeepAlive state persistence across page switches
+- Tests expanded to 56+ across 7 packages
+
+## [0.5.0] - 2026-03-31
 
 ### Added
 - **`vibe server deploy`**: Go subcommand replacing shell scripts (Docker + native mode)
@@ -12,11 +44,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **TrafficChart.vue**: SVG sparkline with real-time up/down traffic stats
 - **Windows manifest**: `requireAdministrator` for TUN mode
 - **Windows ARM64**: Platform detection for server deploy
-
-### Changed
-- Version bumped to 0.5.0-dev
-
-### Added
 - **GitHub Actions CI**: Matrix testing across Windows, macOS, Linux
 - **Validation test suite**: Clash YAML, sing-box JSON, VideLink edge cases
 - **Launch pipeline tests**: Config loading, error handling, step callbacks

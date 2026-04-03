@@ -55,10 +55,10 @@ async function saveSettingsToBackend() {
 async function loadAppInfo() {
   try {
     const info = await GetAppInfo()
-    appVersion.value = info?.version || '0.5.0'
+    appVersion.value = info?.version || '0.6.1'
     appGo.value = info?.go || '1.26.1'
   } catch (err) {
-    appVersion.value = '0.5.0'
+    appVersion.value = '0.6.1'
   }
 }
 
@@ -149,7 +149,7 @@ onMounted(() => {
     <div class="card">
       <div class="card-title">{{ t('settings.about', 'About') }}</div>
       <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.8;">
-        <div><strong style="color: var(--text-primary);">Vibe-Pairing</strong> v0.5.0</div>
+        <div><strong style="color: var(--text-primary);">Vibe-Pairing</strong> v{{ appVersion }}</div>
         <div>Secure Nested Proxy Tunnel</div>
         <div style="margin-top: 8px; color: var(--text-muted);">
            github.com/AlainChen/Vibe-Pairing

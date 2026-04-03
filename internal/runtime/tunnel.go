@@ -72,7 +72,7 @@ func (t *Tunnel) Start(userCfg *config.UserConfig) error {
 	t.userCfg = userCfg
 
 	// Ensure sing-box binary exists
-	binStatus := EnsureSingBox()
+	binStatus := ensureSingBoxFunc()
 	if !binStatus.Installed {
 		return fmt.Errorf("sing-box not available: %s", binStatus.Error)
 	}

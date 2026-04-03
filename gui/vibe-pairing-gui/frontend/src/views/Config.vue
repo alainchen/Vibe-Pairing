@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   SaveConfig, LoadConfig, ImportVideLink, ExportVideLink,
   CheckHealth, GenerateConfig, OpenFirewall, CheckNetworkEnvironment
 } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+
+const { t } = useI18n()
 
 const server = ref('')
 const port = ref(443)
@@ -51,9 +54,19 @@ async function saveConfig() {
   }
 }
 
+function friendlyError(msg: string): string {
+  if (msg.includes('context deadline exceeded') || msg.includes('timeout')) {
+    return t('config.timeout_error', 'Connection timed out. Server may be offline or blocked by firewall.')
+  }
+  if (msg.includes('connection refused')) {
+    return t('config.refused_error', 'Connection refused. Check server address and port.')
+  }
+  return msg
+}
+
 async function testConnection() {
   if (!server.value) {
-    testResult.value = '⚠️ Please fill in server address'
+    testResult.value = '⚠️ ' + t('config.fill_server', 'Please fill in server address')
     return
   }
   testing.value = true
@@ -65,10 +78,10 @@ async function testConnection() {
     } else if (result.status === 'degraded') {
       testResult.value = `⚠️ Degraded (RTT: ${result.rtt_ms}ms)`
     } else {
-      testResult.value = `❌ Offline: ${result.error}`
+      testResult.value = `❌ Offline: ${friendlyError(result.error)}`
     }
-  } catch (err) {
-    testResult.value = `❌ Error: ${err}`
+  } catch (err: any) {
+    testResult.value = `❌ ${friendlyError(err.message || String(err))}`
   } finally {
     testing.value = false
   }
@@ -159,32 +172,32 @@ onMounted(() => {
 <template>
   <div class="fade-enter">
     <div class="page-header">
-      <h1 class="page-title">Configuration</h1>
+      <h1 class="page-title">{{ t('config.title', 'Configuration') }}</h1>
     </div>
 
     <!-- Server Config -->
     <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">Server Connection</div>
+      <div class="card-title">{{ t('config.server_connection', 'Server Connection') }}</div>
 
       <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 12px;">
         <div>
-          <label class="input-label">Server</label>
+          <label class="input-label">{{ t('config.server', 'Server') }}</label>
           <input v-model="server" class="input-field" placeholder="e.g. 1.2.3.4" />
         </div>
         <div>
-          <label class="input-label">Port</label>
+          <label class="input-label">{{ t('config.port', 'Port') }}</label>
           <input v-model.number="port" class="input-field" type="number" />
         </div>
       </div>
 
       <div style="margin-bottom: 12px;">
-        <label class="input-label">Password</label>
+        <label class="input-label">{{ t('config.password', 'Password') }}</label>
         <div style="position: relative;">
           <input
             v-model="password"
             class="input-field"
             :type="showPassword ? 'text' : 'password'"
-            placeholder="Enter password"
+            :placeholder="t('config.enter_password', 'Enter password')"
           />
           <button
             style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px;"
@@ -196,14 +209,14 @@ onMounted(() => {
       </div>
 
       <div style="margin-bottom: 16px;">
-        <label class="input-label">SNI</label>
+        <label class="input-label">{{ t('config.sni', 'SNI') }}</label>
         <input v-model="sni" class="input-field" />
       </div>
 
       <div style="display: flex; gap: 10px;">
-        <button class="btn-primary" @click="saveConfig">Save</button>
+        <button class="btn-primary" @click="saveConfig">{{ t('config.save', 'Save') }}</button>
         <button class="btn-secondary" @click="testConnection" :disabled="testing">
-          {{ testing ? 'Testing...' : 'Test Connection' }}
+          {{ testing ? t('config.testing', 'Testing...') : t('config.test', 'Test Connection') }}
         </button>
       </div>
 
@@ -217,27 +230,27 @@ onMounted(() => {
 
     <!-- Config Generation -->
     <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">Generate Config</div>
+      <div class="card-title">{{ t('config.generate', 'Generate Config') }}</div>
 
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px;">
-        <label class="input-label" style="margin: 0; white-space: nowrap;">Format:</label>
+        <label class="input-label" style="margin: 0; white-space: nowrap;">{{ t('config.format', 'Format') }}:</label>
         <select v-model="configFormat" class="input-field" style="flex: 1;">
           <option value="singbox">sing-box (TUN mode)</option>
           <option value="clash">Clash (standalone)</option>
-          <option value="merge">Clash Merge (合并到现有 Clash Verge)</option>
+          <option value="merge">Clash Merge ({{ t('config.merge_desc', 'Merge into existing Clash Verge') }})</option>
         </select>
       </div>
 
       <div v-if="configFormat === 'merge'" style="margin-bottom: 12px;">
-        <label class="input-label">Clash Config Path (auto-detect if empty)</label>
-        <input v-model="mergePath" class="input-field" placeholder="Auto-detect from common locations..." />
+        <label class="input-label">{{ t('config.clash_path', 'Clash Config Path (auto-detect if empty)') }}</label>
+        <input v-model="mergePath" class="input-field" :placeholder="t('config.auto_detect', 'Auto-detect from common locations...')" />
         <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
-          Will merge L2 proxy into your existing Clash Verge config. No TUN conflict.
+          {{ t('config.merge_note', 'Will merge L2 proxy into your existing Clash Verge config. No TUN conflict.') }}
         </div>
       </div>
 
       <button class="btn-primary" @click="generateCfg" :disabled="generating || !server">
-        {{ generating ? 'Generating...' : '⚡ Generate' }}
+        {{ generating ? t('config.generating', 'Generating...') : '⚡ ' + t('config.generate_btn', 'Generate') }}
       </button>
 
       <div v-if="generateStatus" style="margin-top: 12px; font-size: 12px; font-family: 'JetBrains Mono', monospace;">
@@ -247,13 +260,13 @@ onMounted(() => {
 
     <!-- Network Environment (Server Mode) -->
     <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">Network Environment</div>
+      <div class="card-title">{{ t('config.network_env', 'Network Environment') }}</div>
       <div style="display: flex; gap: 10px; margin-bottom: 12px;">
         <button class="btn-secondary" @click="checkNetwork" :disabled="checkingNet">
-          {{ checkingNet ? 'Checking...' : '🔍 Check NAT / UDP' }}
+          {{ checkingNet ? t('config.checking', 'Checking...') : '🔍 ' + t('config.check_nat', 'Check NAT / UDP') }}
         </button>
         <button class="btn-secondary" @click="openFw">
-          🛡️ Open Firewall (Port {{ port }})
+          🛡️ {{ t('config.open_firewall', 'Open Firewall') }} ({{ t('config.port', 'Port') }} {{ port }})
         </button>
       </div>
       <div v-if="firewallStatus" style="margin-bottom: 8px; font-size: 12px;">
@@ -261,21 +274,21 @@ onMounted(() => {
       </div>
       <div v-if="netCheck" class="net-check-result">
         <div class="net-row">
-          <span class="net-label">Public IP</span>
+          <span class="net-label">{{ t('config.public_ip', 'Public IP') }}</span>
           <span class="net-value">{{ netCheck.public_ip || '--' }}</span>
         </div>
         <div class="net-row">
-          <span class="net-label">Local IP</span>
+          <span class="net-label">{{ t('config.local_ip', 'Local IP') }}</span>
           <span class="net-value">{{ netCheck.local_ip || '--' }}</span>
         </div>
         <div class="net-row">
-          <span class="net-label">NAT Type</span>
+          <span class="net-label">{{ t('config.nat_type', 'NAT Type') }}</span>
           <span class="net-value" :style="{ color: netCheck.behind_nat ? 'var(--warning)' : 'var(--success)' }">
-            {{ netCheck.nat_type }} {{ netCheck.behind_nat ? '(needs port forwarding)' : '(direct)' }}
+            {{ netCheck.nat_type }} {{ netCheck.behind_nat ? t('config.needs_forwarding', '(needs port forwarding)') : t('config.direct', '(direct)') }}
           </span>
         </div>
         <div class="net-row">
-          <span class="net-label">UDP Port {{ port }}</span>
+          <span class="net-label">{{ t('config.udp_port', 'UDP Port') }} {{ port }}</span>
           <span class="net-value" :style="{ color: netCheck.udp_reachable ? 'var(--success)' : 'var(--error)' }">
             {{ netCheck.udp_reachable ? '✅ Bindable' : '❌ Blocked/In Use' }}
           </span>
@@ -291,10 +304,10 @@ onMounted(() => {
       <div class="card-title">VideLink</div>
       <div style="display: flex; gap: 10px; margin-bottom: 10px;">
         <input v-model="videLink" class="input-field" placeholder="vide://..." style="flex: 1;" />
-        <button class="btn-secondary" @click="importVL">Import</button>
+        <button class="btn-secondary" @click="importVL">{{ t('config.import', 'Import') }}</button>
       </div>
       <button class="btn-secondary" @click="exportVL" style="font-size: 12px;">
-        Export Current Config as VideLink
+        {{ t('config.export_vl', 'Export Current Config as VideLink') }}
       </button>
     </div>
   </div>
@@ -330,4 +343,3 @@ onMounted(() => {
   color: var(--text-primary);
 }
 </style>
-

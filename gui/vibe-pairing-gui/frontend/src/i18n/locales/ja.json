@@ -4,6 +4,7 @@
     "security": "セキュリティ",
     "config": "設定",
     "logs": "ログ",
+    "debug": "診断",
     "settings": "環境設定"
   },
   "connection": {
@@ -12,10 +13,14 @@
     "connecting": "接続中...",
     "connect": "接続",
     "disconnect": "切断",
+    "click_to_connect": "下のボタンをクリックして安全なトンネルを確立します",
     "ip": "IPアドレス",
     "isp": "ISP",
     "rtt": "遅延",
     "uptime": "稼働時間"
+  },
+  "dashboard": {
+    "activity": "最近のアクティビティ"
   },
   "audit": {
     "title": "セキュリティ監査",
@@ -29,7 +34,8 @@
     "fail": "不合格",
     "warn": "警告",
     "ready": "準備完了",
-    "not_ready": "未準備"
+    "not_ready": "上記の警告を確認してください",
+    "all_passed": "すべてのチェックに合格しました"
   },
   "killswitch": {
     "title": "キルスイッチ",
@@ -40,19 +46,59 @@
   "config": {
     "title": "接続設定",
     "server": "サーバー",
+    "server_connection": "サーバー接続",
     "port": "ポート",
     "password": "パスワード",
+    "enter_password": "パスワードを入力",
     "sni": "SNI",
     "save": "保存",
     "test": "接続テスト",
-    "import": "VideLinkインポート",
-    "profile": "プロファイル"
+    "testing": "テスト中...",
+    "import": "インポート",
+    "export_vl": "現在の設定をVideLinkとしてエクスポート",
+    "profile": "プロファイル",
+    "generate": "設定ファイル生成",
+    "generate_btn": "生成",
+    "generating": "生成中...",
+    "format": "フォーマット",
+    "merge_desc": "既存のClash Vergeにマージ",
+    "clash_path": "Clash設定パス（空欄で自動検出）",
+    "auto_detect": "一般的な場所から自動検出...",
+    "merge_note": "L2プロキシを既存のClash Verge設定にマージします。TUNの競合はありません。",
+    "network_env": "ネットワーク環境",
+    "checking": "確認中...",
+    "check_nat": "NAT / UDP確認",
+    "open_firewall": "ファイアウォール開放",
+    "public_ip": "グローバルIP",
+    "local_ip": "ローカルIP",
+    "nat_type": "NATタイプ",
+    "udp_port": "UDPポート",
+    "needs_forwarding": "（ポート転送が必要）",
+    "direct": "（直接接続）",
+    "fill_server": "サーバーアドレスを入力してください",
+    "timeout_error": "接続タイムアウト。サーバーがオフラインか、ファイアウォールによりブロックされている可能性があります。",
+    "refused_error": "接続が拒否されました。サーバーアドレスとポートを確認してください。"
   },
   "logs": {
     "title": "ログ",
     "clear": "クリア",
     "filter": "フィルター",
-    "all": "すべて"
+    "all": "すべて",
+    "no_logs": "表示するログがありません"
+  },
+  "debug": {
+    "title": "診断ツール",
+    "running": "実行中...",
+    "run_full": "完全診断を実行",
+    "network_diag": "ネットワーク診断",
+    "tcp_ping": "TCP Ping",
+    "dns_lookup": "DNS参照",
+    "endpoint": "エンドポイント到達性",
+    "host_placeholder": "ホスト:ポート (例: 1.2.3.4:443)",
+    "dns_placeholder": "ドメイン (例: api.anthropic.com)",
+    "url_placeholder": "URL (例: https://api.anthropic.com/)",
+    "resolve": "解決",
+    "test": "テスト"
   },
   "settings": {
     "title": "環境設定",

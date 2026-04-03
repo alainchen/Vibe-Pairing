@@ -4,6 +4,7 @@
     "security": "Security",
     "config": "Config",
     "logs": "Logs",
+    "debug": "Debug",
     "settings": "Settings"
   },
   "connection": {
@@ -12,10 +13,14 @@
     "connecting": "Connecting...",
     "connect": "Connect",
     "disconnect": "Disconnect",
+    "click_to_connect": "Click below to establish secure tunnel",
     "ip": "IP Address",
     "isp": "ISP",
     "rtt": "RTT",
     "uptime": "Uptime"
+  },
+  "dashboard": {
+    "activity": "Recent Activity"
   },
   "audit": {
     "title": "Security Audit",
@@ -29,30 +34,71 @@
     "fail": "FAIL",
     "warn": "WARN",
     "ready": "Ready",
-    "not_ready": "NOT Ready"
+    "not_ready": "Review warnings above",
+    "all_passed": "all checks passed"
   },
   "killswitch": {
     "title": "Kill Switch",
     "armed": "Armed",
-    "disarmed": "Disarmed",
+    "disarmed": "Off",
     "tripped": "TRIPPED"
   },
   "config": {
     "title": "Configuration",
     "server": "Server",
+    "server_connection": "Server Connection",
     "port": "Port",
     "password": "Password",
+    "enter_password": "Enter password",
     "sni": "SNI",
     "save": "Save",
     "test": "Test Connection",
-    "import": "Import VibeLink",
-    "profile": "Profile"
+    "testing": "Testing...",
+    "import": "Import",
+    "export_vl": "Export Current Config as VideLink",
+    "profile": "Profile",
+    "generate": "Generate Config",
+    "generate_btn": "Generate",
+    "generating": "Generating...",
+    "format": "Format",
+    "merge_desc": "Merge into existing Clash Verge",
+    "clash_path": "Clash Config Path (auto-detect if empty)",
+    "auto_detect": "Auto-detect from common locations...",
+    "merge_note": "Will merge L2 proxy into your existing Clash Verge config. No TUN conflict.",
+    "network_env": "Network Environment",
+    "checking": "Checking...",
+    "check_nat": "Check NAT / UDP",
+    "open_firewall": "Open Firewall",
+    "public_ip": "Public IP",
+    "local_ip": "Local IP",
+    "nat_type": "NAT Type",
+    "udp_port": "UDP Port",
+    "needs_forwarding": "(needs port forwarding)",
+    "direct": "(direct)",
+    "fill_server": "Please fill in server address",
+    "timeout_error": "Connection timed out. Server may be offline or blocked by firewall.",
+    "refused_error": "Connection refused. Check server address and port."
   },
   "logs": {
     "title": "Logs",
     "clear": "Clear",
     "filter": "Filter",
-    "all": "All"
+    "all": "All",
+    "no_logs": "No logs to display"
+  },
+  "debug": {
+    "title": "Diagnostics",
+    "running": "Running...",
+    "run_full": "Run Full Diagnostics",
+    "network_diag": "Network Diagnostics",
+    "tcp_ping": "TCP Ping",
+    "dns_lookup": "DNS Lookup",
+    "endpoint": "Endpoint Reachability",
+    "host_placeholder": "host:port (e.g. 1.2.3.4:443)",
+    "dns_placeholder": "domain (e.g. api.anthropic.com)",
+    "url_placeholder": "URL (e.g. https://api.anthropic.com/)",
+    "resolve": "Resolve",
+    "test": "Test"
   },
   "settings": {
     "title": "Settings",

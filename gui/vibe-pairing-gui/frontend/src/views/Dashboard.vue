@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Events } from '@wailsio/runtime'
-import { GetConnectionStatus, StartTunnel, StopTunnel } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import { GetConnectionStatus, StartTunnel, StopTunnel, LoadConfig } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 import TrafficChart from '../components/TrafficChart.vue'
+
+const { t } = useI18n()
 
 const connected = defineModel<boolean>('connected', { default: false })
 const ip = ref('--')
@@ -53,13 +56,25 @@ async function toggleConnection() {
     }
   } else {
     activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Connecting to tunnel...' })
-    // Hardcoded demo values for now to prove IPC flow
-    const err = await StartTunnel("1.1.1.1", 443, "password")
-    if (err) {
-      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Start error: ${err}` })
-    } else {
-      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Tunnel connected' })
-      await syncStatus()
+    // Load config from backend instead of hardcoded values
+    try {
+      const cfg = await LoadConfig()
+      const server = cfg.server || ''
+      const port = cfg.port || 443
+      const password = cfg.password || ''
+      if (!server) {
+        activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: '⚠️ No server configured. Go to Config page first.' })
+        return
+      }
+      const err = await StartTunnel(server, port, password)
+      if (err) {
+        activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Start error: ${err}` })
+      } else {
+        activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Tunnel connected' })
+        await syncStatus()
+      }
+    } catch (e: any) {
+      activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Error: ${e.message || e}` })
     }
   }
 }
@@ -95,7 +110,7 @@ onUnmounted(() => {
 <template>
   <div class="fade-enter">
     <div class="page-header">
-      <h1 class="page-title">Dashboard</h1>
+      <h1 class="page-title">{{ t('nav.dashboard', 'Dashboard') }}</h1>
     </div>
 
     <!-- Connection Card -->
@@ -104,40 +119,40 @@ onUnmounted(() => {
         {{ connected ? '⚡' : '○' }}
       </div>
       <div class="connection-label">
-        {{ connected ? 'Connected' : 'Not Connected' }}
+        {{ connected ? t('connection.connected', 'Connected') : t('connection.disconnected', 'Not Connected') }}
       </div>
       <div class="connection-detail" v-if="connected">
-        IP: {{ ip }} ({{ isp }}) | RTT: {{ rtt }}ms
+        {{ t('connection.ip', 'IP') }}: {{ ip }} ({{ isp }}) | {{ t('connection.rtt', 'RTT') }}: {{ rtt }}ms
       </div>
       <div class="connection-detail" v-else>
-        Click below to establish secure tunnel
+        {{ t('connection.click_to_connect', 'Click below to establish secure tunnel') }}
       </div>
       <button
         :class="['toggle-btn', connected ? 'disconnect' : 'connect']"
         @click="toggleConnection"
       >
-        {{ connected ? 'Disconnect' : 'Connect' }}
+        {{ connected ? t('connection.disconnect', 'Disconnect') : t('connection.connect', 'Connect') }}
       </button>
     </div>
 
     <!-- Stats Row -->
     <div class="stat-grid">
       <div class="stat-card">
-        <div class="stat-label">IP Type</div>
+        <div class="stat-label">{{ t('audit.ip_type', 'IP Type') }}</div>
         <div class="stat-value" :style="{ color: connected ? 'var(--success)' : 'var(--text-muted)' }">
           {{ connected ? 'Residential' : '--' }}
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">DNS Leak</div>
+        <div class="stat-label">{{ t('audit.dns_leak', 'DNS Leak') }}</div>
         <div class="stat-value" :style="{ color: connected ? 'var(--success)' : 'var(--text-muted)' }">
           {{ connected ? 'Clean' : '--' }}
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Kill Switch</div>
+        <div class="stat-label">{{ t('killswitch.title', 'Kill Switch') }}</div>
         <div class="stat-value" :style="{ color: 'var(--accent)' }">
-          {{ connected ? 'Armed' : 'Off' }}
+          {{ connected ? t('killswitch.armed', 'Armed') : t('killswitch.disarmed', 'Off') }}
         </div>
       </div>
     </div>
@@ -147,7 +162,7 @@ onUnmounted(() => {
 
     <!-- Activity Feed -->
     <div class="card" style="margin-top: 16px;">
-      <div class="card-title">Recent Activity</div>
+      <div class="card-title">{{ t('dashboard.activity', 'Recent Activity') }}</div>
       <div class="activity-feed">
         <div class="activity-item" v-for="(item, i) in activities.slice(0, 8)" :key="i">
           <span class="activity-time">{{ item.time }}</span>
