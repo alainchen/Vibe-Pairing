@@ -13,8 +13,9 @@ Vibe-Pairing 解决一个具体问题：当你已有透明出口网关 (L1)，�
 ```mermaid
 graph LR
     subgraph Client["客户端"]
-        App["应用 / 浏览器 / Claude Code"]
+        App["应用 / 浏览器 / AI IDE"]
         TUN["TUN 虚拟网卡"]
+        SOCKS["SOCKS5+HTTP 代理 (:7891)"]
         SB["sing-box 引擎"]
         KS["Kill Switch 状态机"]
         Audit["五维安全审计"]
@@ -29,7 +30,8 @@ graph LR
         RES["住宅 IP 出口"]
     end
 
-    App --> TUN --> SB
+    App -->|"TUN 模式"| TUN --> SB
+    App -->|"代理模式"| SOCKS --> SB
     SB -->|"detour (UDP)"| HY2
     HY2 -->|"经由 L1"| GW
     GW --> RES
@@ -38,10 +40,11 @@ graph LR
     Audit -.->|"验证"| Internet
 ```
 
-**流量路径**: `应用 → TUN → Hysteria2 (L2) --detour→ 直连 (L1) → 互联网`
+**流量路径**: `应用 → TUN/代理 → Hysteria2 (L2) --detour→ 直连 (L1) → 互联网`
 
 - **L1 层 (传输)**: 现有透明网关（数据中心出口）
 - **L2 层 (私有)**: 远端私有节点 (Hysteria2 over QUIC/UDP)
+- **双入口模式**: TUN（全局，需管理员）或 代理模式（SOCKS5+HTTP，无需管理员）
 - **核心约束**: 内层强制 UDP，避免 TCP-in-TCP 重传风暴
 - **Kill Switch**: 隧道断开时自动封锁所有流量 (Windows netsh / Linux iptables / macOS pf)
 
@@ -57,7 +60,7 @@ graph LR
 | `vibe health` | 检查远端节点在线状态 |
 | `vibe browser` | 启动反指纹浏览器 (禁用 WebRTC) |
 | `vibe fix-tz` | 对齐系统时区 |
-| `vibe run` | 启动 sing-box 隧道（自动下载二进制） |
+| `vibe run` | 启动 sing-box 隧道（`--mode tun` 或 `--mode proxy`） |
 | `vibe launch` | 一键流程: 隧道 → 审计 → 修复 → 启动应用 |
 | `vibe api` | JSON-RPC 服务 (无头模式 / MCP 集成) |
 | `vibe server deploy` | 部署 Hysteria2 服务端 (Docker / 原生) |
@@ -78,9 +81,9 @@ Vibe-Pairing Pre-flight Check
 Result: [PASS] Ready
 ```
 
-### 桌面 GUI (v0.5.0)
+### 桌面 GUI (v0.6.x)
 
-基于 Wails v3 + Vue3 的跨平台桌面原生客户端已全面竣工：
+基于 Wails v3 + Vue3 的跨平台桌面原生客户端：
 
 - **告别模拟数据**: 5 个页面 100% 真实接入 Go 后端 IPC。
 - **无感静默后台**: 修复了所有命令行弹窗，纯净的后台执行体验。
@@ -114,6 +117,13 @@ cp configs/example.yaml my-config.yaml
 
 # 安全预检
 vibe check
+
+# TUN 模式（全局，需管理员）
+vibe run --config my-config.yaml
+
+# 代理模式（SOCKS5+HTTP，无需管理员）
+vibe run --config my-config.yaml --mode proxy
+# 然后设置: HTTPS_PROXY=socks5://127.0.0.1:7891
 
 # 一键启动 (隧道 + 审计 + 时区修复 + 启动浏览器)
 vibe launch --config my-config.yaml --app browser --country JP

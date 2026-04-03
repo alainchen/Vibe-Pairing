@@ -13,8 +13,9 @@ Vibe-Pairing solves a specific problem: when you already have a transparent outb
 ```mermaid
 graph LR
     subgraph Client["Client Machine"]
-        App["App / Browser / Claude Code"]
+        App["App / Browser / AI IDE"]
         TUN["TUN Interface (vibe-tun)"]
+        SOCKS["SOCKS5+HTTP Proxy (:7891)"]
         SB["sing-box Engine"]
         KS["Kill Switch FSM"]
         Audit["5-Dim Security Audit"]
@@ -29,7 +30,8 @@ graph LR
         RES["Residential IP Exit"]
     end
 
-    App --> TUN --> SB
+    App -->|"TUN mode"| TUN --> SB
+    App -->|"Proxy mode"| SOCKS --> SB
     SB -->|"detour (UDP)"| HY2
     HY2 -->|"via L1"| GW
     GW --> RES
@@ -38,10 +40,11 @@ graph LR
     Audit -.->|"verify"| Internet
 ```
 
-**Traffic Flow**: `App → TUN → Hysteria2 (L2) --detour→ Direct (L1) → Internet`
+**Traffic Flow**: `App → TUN/Proxy → Hysteria2 (L2) --detour→ Direct (L1) → Internet`
 
 - **L1 Layer (Transport)**: Existing transparent gateway (datacenter exit)
 - **L2 Layer (Private)**: Remote private node (Hysteria2 over QUIC/UDP)
+- **Dual Inbound**: TUN mode (system-wide, requires admin) or Proxy mode (SOCKS5+HTTP on localhost, no admin)
 - **Core Constraint**: Inner layer forced UDP to prevent TCP-in-TCP retransmission storms
 - **Kill Switch**: FSM auto-blocks all traffic if tunnel drops (Windows netsh / Linux iptables / macOS pf)
 
@@ -82,14 +85,15 @@ Result: [PASS] Ready
 | `vibe health` | Check remote node online status |
 | `vibe browser --country <CC>` | Launch anti-fingerprint browser (WebRTC disabled) |
 | `vibe fix-tz <CC>` | Align system timezone (JP/US/KR/SG/HK etc.) |
-| `vibe run` | Start sing-box tunnel (auto-downloads binary) |
+| `vibe run` | Start sing-box tunnel (`--mode tun` or `--mode proxy`) |
 | `vibe launch` | One-click: tunnel -> audit -> fix -> launch app |
 | `vibe api` | JSON-RPC server for GUI (stdin/stdout) |
 | `vibe link encode/decode` | Encrypted share codes (VibeLink) |
 
-## GUI Client (v0.5.0)
+## GUI Client (v0.6.x)
 
-Vibe-Pairing now features a fully-fledged, cross-platform Native GUI built with **Wails v3 + Vue3**.
+Vibe-Pairing features a fully-fledged, cross-platform native GUI built with **Wails v3 + Vue3**.
+
 - **No mock data**: 100% wired to the Go backend IPC.
 - **Headless Background**: Zero console popups, invisible execution.
 - **Real-time Metrics**: Live SVG Sparklines and native OS Kill Switch integration.
@@ -125,6 +129,13 @@ vibe check
 
 # Generate sing-box config
 vibe generate -c my-config.yaml -o singbox.json
+
+# Start tunnel (TUN mode, system-wide)
+vibe run --config my-config.yaml
+
+# Or proxy mode (SOCKS5+HTTP, no admin needed)
+vibe run --config my-config.yaml --mode proxy
+# Then set: HTTPS_PROXY=socks5://127.0.0.1:7891
 
 # Or one-click launch
 vibe launch --config my-config.yaml --app browser --country JP
