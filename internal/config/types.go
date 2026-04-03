@@ -67,12 +67,16 @@ type DNSConfig struct {
 	RemoteDNS string `json:"remote_dns,omitempty" yaml:"remote_dns,omitempty"`
 }
 
-// TUNConfig defines the TUN device settings.
+// TUNConfig defines the TUN/proxy device settings.
 type TUNConfig struct {
-	// MTU for the TUN device (auto-calculated if 0)
+	// Mode: "tun" (default, captures all traffic) or "proxy" (SOCKS5+HTTP on localhost)
+	Mode string `json:"mode,omitempty" yaml:"mode,omitempty"`
+	// MTU for the TUN device (auto-calculated if 0, only used in TUN mode)
 	MTU int `json:"mtu,omitempty" yaml:"mtu,omitempty"`
 	// Auto-detect and align MTU
 	AutoMTU bool `json:"auto_mtu" yaml:"auto_mtu"`
+	// ListenPort for proxy mode (default: 7891)
+	ListenPort int `json:"listen_port,omitempty" yaml:"listen_port,omitempty"`
 }
 
 // videLinkEncryptionKey is the default key for VideLink encoding.

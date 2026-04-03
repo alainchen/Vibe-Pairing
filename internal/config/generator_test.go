@@ -343,3 +343,72 @@ func TestDNSAntiLeak_CustomRemoteDNS(t *testing.T) {
 		t.Error("custom remote DNS should be respected in config")
 	}
 }
+
+// TestGenerateJSON_ProxyMode validates SOCKS5/HTTP proxy mode (non-TUN).
+func TestGenerateJSON_ProxyMode(t *testing.T) {
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "203.0.113.1",
+			Port:     443,
+			Password: "test-password",
+			Protocol: "hysteria2",
+			SNI:      "www.microsoft.com",
+			Insecure: true,
+		},
+		Routing: RoutingConfig{
+			DefaultAction: "proxy",
+			BlockIPv6:     true,
+		},
+		DNS: DNSConfig{
+			FakeIP:    true,
+			RemoteDNS: "https://8.8.8.8/dns-query",
+		},
+		TUN: TUNConfig{
+			Mode:       "proxy",
+			ListenPort: 7891,
+		},
+	}
+
+	jsonBytes, err := GenerateJSON(cfg)
+	if err != nil {
+		t.Fatalf("GenerateJSON failed: %v", err)
+	}
+
+	jsonStr := string(jsonBytes)
+
+	t.Run("uses_mixed_inbound", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"type": "mixed"`) {
+			t.Error("proxy mode should use 'mixed' inbound type")
+		}
+	})
+
+	t.Run("no_tun_inbound", func(t *testing.T) {
+		if strings.Contains(jsonStr, `"type": "tun"`) {
+			t.Error("proxy mode should NOT have TUN inbound")
+		}
+	})
+
+	t.Run("listens_on_localhost", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"listen": "127.0.0.1"`) {
+			t.Error("proxy should listen on 127.0.0.1")
+		}
+	})
+
+	t.Run("listen_port", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"listen_port": 7891`) {
+			t.Error("proxy should listen on port 7891")
+		}
+	})
+
+	t.Run("still_has_outbounds", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"vibe-private"`) {
+			t.Error("proxy mode should still have proxy outbounds")
+		}
+	})
+
+	t.Run("still_has_dns", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"dns-remote"`) {
+			t.Error("proxy mode should still have DNS servers")
+		}
+	})
+}

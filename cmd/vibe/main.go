@@ -471,12 +471,15 @@ func statusIcon(pass bool) string {
 
 func cmdRun() {
 	configPath := "configs/example.yaml"
+	modeOverride := ""
 
 	args := os.Args[2:]
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--config", "-c":
 			if i+1 < len(args) { configPath = args[i+1]; i++ }
+		case "--mode", "-m":
+			if i+1 < len(args) { modeOverride = args[i+1]; i++ }
 		}
 	}
 
@@ -492,12 +495,29 @@ func cmdRun() {
 		os.Exit(1)
 	}
 
+	// CLI --mode flag overrides YAML config
+	if modeOverride != "" {
+		userCfg.TUN.Mode = modeOverride
+	}
+
 	tunnel := vibrt.NewTunnel()
 	tunnel.OnStateChange = func(old, new vibrt.TunnelState) {
 		fmt.Printf("Tunnel: %s -> %s\n", old, new)
 	}
 
+	mode := userCfg.TUN.Mode
+	if mode == "" { mode = "tun" }
+
 	fmt.Println("Starting Vibe-Pairing tunnel...")
+	if mode == "proxy" {
+		port := userCfg.TUN.ListenPort
+		if port <= 0 { port = 7891 }
+		fmt.Printf("Mode: proxy (SOCKS5+HTTP on 127.0.0.1:%d)\n", port)
+		fmt.Println("Set HTTPS_PROXY=socks5://127.0.0.1:" + fmt.Sprint(port) + " in your AI IDE")
+	} else {
+		fmt.Println("Mode: TUN (system-wide, requires admin)")
+	}
+
 	if err := tunnel.Start(&userCfg); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed: %v\n", err)
 		os.Exit(1)

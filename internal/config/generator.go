@@ -81,7 +81,7 @@ type SingboxRoute struct {
 
 // GenerateSingboxConfig generates a complete sing-box JSON configuration
 // that implements the nested proxy chain:
-//   App -> TUN -> Hysteria2(Remote L2 Node) --detour--> Direct(L1 Gateway) -> Internet
+//   App -> TUN/Proxy -> Hysteria2(Remote L2 Node) --detour--> Direct(L1 Gateway) -> Internet
 func GenerateSingboxConfig(cfg *UserConfig) (*SingboxConfig, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("user config is nil")
@@ -91,13 +91,26 @@ func GenerateSingboxConfig(cfg *UserConfig) (*SingboxConfig, error) {
 		return nil, fmt.Errorf("private node server address is required")
 	}
 
+	mode := cfg.TUN.Mode
+	if mode == "" {
+		mode = "tun" // default
+	}
+
+	var inbounds []interface{}
+	switch mode {
+	case "proxy":
+		inbounds = buildMixedInbound(cfg)
+	default:
+		inbounds = buildInbounds(cfg)
+	}
+
 	sbConfig := &SingboxConfig{
 		Log: LogConfig{
 			Level:     "info",
 			Timestamp: true,
 		},
 		DNS:       buildDNS(cfg),
-		Inbounds:  buildInbounds(cfg),
+		Inbounds:  inbounds,
 		Outbounds: buildOutbounds(cfg),
 		Route:     buildRoute(cfg),
 	}
@@ -202,6 +215,24 @@ func buildInbounds(cfg *UserConfig) []interface{} {
 	}
 
 	return []interface{}{tunInbound}
+}
+
+// buildMixedInbound constructs a mixed (HTTP+SOCKS5) inbound on localhost.
+// This is an alternative to TUN mode — only proxies apps that set HTTPS_PROXY.
+func buildMixedInbound(cfg *UserConfig) []interface{} {
+	port := cfg.TUN.ListenPort
+	if port <= 0 {
+		port = 7891
+	}
+
+	mixedInbound := map[string]interface{}{
+		"type":        "mixed",
+		"tag":         "mixed-in",
+		"listen":      "127.0.0.1",
+		"listen_port": port,
+	}
+
+	return []interface{}{mixedInbound}
 }
 
 // buildOutbounds constructs the outbound chain:
