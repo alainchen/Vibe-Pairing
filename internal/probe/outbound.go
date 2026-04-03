@@ -6,8 +6,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
+
+	"golang.org/x/net/proxy"
 )
 
 // OutboundInfo holds information about the current network exit point.
@@ -131,4 +134,82 @@ func detectGatewayHeuristic(ip string, org string) bool {
 	}
 
 	return false
+}
+
+// DetectOutboundViaProxy detects the outbound IP by routing through a SOCKS5 proxy.
+// This is used after the L2 tunnel is established to detect the true exit IP,
+// regardless of what L1 node is currently active.
+func DetectOutboundViaProxy(proxyAddr string) (*OutboundInfo, error) {
+	proxyURL, err := url.Parse("socks5://" + proxyAddr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid proxy address: %w", err)
+	}
+
+	dialer, err := proxy.FromURL(proxyURL, proxy.Direct)
+	if err != nil {
+		return nil, fmt.Errorf("create proxy dialer: %w", err)
+	}
+
+	transport := &http.Transport{
+		Dial:                dialer.Dial,
+		TLSHandshakeTimeout: 10 * time.Second,
+	}
+	client := &http.Client{
+		Transport: transport,
+		Timeout:   15 * time.Second,
+	}
+
+	var info OutboundInfo
+	var lastErr error
+
+	// ipinfo.io gives the richest response (country, org, city)
+	checkURLs := []string{
+		"https://ipinfo.io/json",
+		"https://api.ipify.org?format=json",
+	}
+
+	for _, checkURL := range checkURLs {
+		resp, err := client.Get(checkURL)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		defer resp.Body.Close()
+
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		var result map[string]interface{}
+		if err := json.Unmarshal(body, &result); err != nil {
+			lastErr = err
+			continue
+		}
+
+		if ip, ok := result["ip"].(string); ok {
+			info.IP = ip
+		}
+		if country, ok := result["country"].(string); ok {
+			info.Country = country
+		}
+		if org, ok := result["org"].(string); ok {
+			info.Org = org
+		}
+		if city, ok := result["city"].(string); ok {
+			info.City = city
+		}
+
+		if info.IP != "" {
+			break
+		}
+	}
+
+	if info.IP == "" {
+		return nil, fmt.Errorf("failed to detect exit IP via proxy %s: %w", proxyAddr, lastErr)
+	}
+
+	info.IsGateway = detectGatewayHeuristic(info.IP, info.Org)
+	return &info, nil
 }

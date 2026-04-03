@@ -109,10 +109,40 @@ func LaunchPipeline(opts *LaunchOptions, tunnel *Tunnel, onStep func(step Launch
 	}
 	emit("Start Tunnel", "done", fmt.Sprintf("PID: %d", tunnel.Status().PID))
 
-	// Step 4: Wait for establishment
-	emit("Wait Tunnel", "running", "Verifying exit IP...")
-	time.Sleep(5 * time.Second)
-	emit("Wait Tunnel", "done", "")
+	// Step 4: Wait for establishment + auto-detect exit IP
+	emit("Detect Exit IP", "running", "Waiting for tunnel...")
+	time.Sleep(3 * time.Second)
+
+	// Detect exit IP: TUN mode = direct, proxy mode = via SOCKS5
+	var exitInfo *probe.OutboundInfo
+	var detectErr error
+	mode := userCfg.TUN.Mode
+	listenPort := userCfg.TUN.ListenPort
+	if listenPort <= 0 {
+		listenPort = 7891
+	}
+
+	if mode == "proxy" {
+		// Proxy mode: route detection through the SOCKS5 proxy
+		proxyAddr := fmt.Sprintf("127.0.0.1:%d", listenPort)
+		exitInfo, detectErr = probe.DetectOutboundViaProxy(proxyAddr)
+	} else {
+		// TUN mode: all traffic already goes through tunnel
+		exitInfo, detectErr = probe.DetectOutbound()
+	}
+
+	detectedCountry := ""
+	if detectErr != nil {
+		emit("Detect Exit IP", "done", fmt.Sprintf("Detection failed: %v (continuing)", detectErr))
+	} else {
+		detectedCountry = exitInfo.Country
+		emit("Detect Exit IP", "done", fmt.Sprintf("%s (%s, %s)", exitInfo.IP, exitInfo.Country, exitInfo.City))
+	}
+
+	// Auto-fill country if not manually specified
+	if opts.Country == "" && detectedCountry != "" {
+		opts.Country = detectedCountry
+	}
 
 	// Step 5: Security audit
 	emit("Security Audit", "running", "")
@@ -144,13 +174,14 @@ func LaunchPipeline(opts *LaunchOptions, tunnel *Tunnel, onStep func(step Launch
 		emit("Fix Timezone", "skipped", "Already matched")
 	}
 
-	// Step 7: Launch app
+	// Step 7: Launch app with per-process timezone
 	if opts.App != "" {
 		emit("Launch App", "running", "")
 		if err := launchApp(opts.App, opts.Country); err != nil {
 			emit("Launch App", "failed", err.Error())
 		} else {
-			emit("Launch App", "done", opts.App)
+			profile := security.CountryToProfile(opts.Country)
+			emit("Launch App", "done", fmt.Sprintf("%s (TZ=%s)", opts.App, profile.Timezone))
 		}
 	}
 
@@ -159,20 +190,40 @@ func LaunchPipeline(opts *LaunchOptions, tunnel *Tunnel, onStep func(step Launch
 }
 
 func launchApp(app string, country string) error {
+	profile := security.CountryToProfile(country)
+
 	switch app {
 	case "browser":
-		profile := security.CountryToProfile(country)
 		return security.LaunchSafeBrowser(profile)
 	case "claude-cli", "claude":
 		cmd := exec.Command("claude")
+		cmd.Env = injectTimezone(profile.Timezone)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Stdin = os.Stdin
 		return cmd.Start()
 	default:
 		cmd := exec.Command(app)
+		cmd.Env = injectTimezone(profile.Timezone)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Start()
 	}
+}
+
+// injectTimezone returns the current environment with TZ overridden.
+// This sets per-process timezone without changing the system setting.
+func injectTimezone(tz string) []string {
+	env := os.Environ()
+	// Remove existing TZ if any
+	filtered := make([]string, 0, len(env)+1)
+	for _, e := range env {
+		if len(e) < 3 || e[:3] != "TZ=" {
+			filtered = append(filtered, e)
+		}
+	}
+	if tz != "" {
+		filtered = append(filtered, "TZ="+tz)
+	}
+	return filtered
 }
