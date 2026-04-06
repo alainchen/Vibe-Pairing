@@ -63,8 +63,8 @@ vibe server check --port 443      # Network self-test (STUN + NAT + UPnP)
 ```bash
 # Nightly builds: just push to main, CI uploads artifacts (7-day retention)
 # Formal release:
-git tag -a v0.7.0 -m "v0.7.0"
-git push origin v0.7.0
+git tag -a vX.X.X -m "vX.X.X"
+git push origin vX.X.X
 # → GitHub Actions auto-builds CLI (5 platforms) + GUI (3 platforms) and creates release
 ```
 See `docs/RELEASE_GUIDE.md` for full instructions.

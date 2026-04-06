@@ -14,8 +14,8 @@
 ### 1. Tag the version
 
 ```bash
-git tag -a v0.5.0 -m "v0.5.0: Distributable Release"
-git push origin v0.5.0
+git tag -a vX.X.X -m "vX.X.X: Distributable Release"
+git push origin vX.X.X
 ```
 
 ### 2. Build binaries
@@ -37,8 +37,8 @@ GOOS=darwin GOARCH=arm64 go build -o dist/vibe-darwin-arm64 ./cmd/vibe/
 ### 3. Create GitHub Release
 
 ```bash
-gh release create v0.5.0 \
-  --title "v0.5.0 - Distributable Release" \
+gh release create vX.X.X \
+  --title "vX.X.X - Distributable Release" \
   --notes-file CHANGELOG.md \
   dist/vibe-*
 ```
@@ -132,8 +132,8 @@ jobs:
 
 ```bash
 # Just push a tag, CI does the rest
-git tag -a v0.5.0 -m "v0.5.0"
-git push origin v0.5.0
+git tag -a vX.X.X -m "vX.X.X"
+git push origin vX.X.X
 # → GitHub Actions builds 5 binaries and creates release automatically
 ```
 
@@ -157,7 +157,7 @@ wails3 build
 
 ---
 
-## Installer Packaging (Post v0.5.0)
+## Installer Packaging (Post v0.8.0 / v0.9.0)
 
 | Platform | Tool | Command |
 | --- | --- | --- |

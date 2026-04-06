@@ -1,6 +1,6 @@
 # Vibe-Pairing: Technical Roadmap & Future Architecture
 
-> Prepared for external review. Current version: v0.6.0 (2026-04-01)
+> Prepared for external review. Current version: v0.6.6 (2026-04-06)
 
 ---
 

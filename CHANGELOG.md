@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.6] - 2026-04-06
+
+### Added
+- **Dynamic Versioning (ldflags)**: App versions (CLI & GUI) are now strictly injected via GitHub Actions directly from Git tags, eliminating all hardcoded version discrepancies.
+- **Privacy Hardening**: Strictly enforced `.gitignore` over `configs/` and `test*` files. Conducted heavy history scrub to erase accidentally tracked server passwords.
+
+### Fixed
+- **GUI HealthStatus Bug**: Fixed a critical Go parsing bug preventing the GUI from verifying successful connection state, eliminating the "Offline" false-positive.
+- **Raw ANSI Stripping**: Added a real-time regex stream filter to the Vue Dashboard feed to prevent `sing-box` terminal color codes from corrupting the UI logs.
+- CI Wails GitHub Action escaping syntax properly configured.
+
 ## [0.6.1] - 2026-04-01
 
 ### Fixed
