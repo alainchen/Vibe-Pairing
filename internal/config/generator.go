@@ -235,8 +235,10 @@ func buildMixedInbound(cfg *UserConfig) []interface{} {
 	return []interface{}{mixedInbound}
 }
 
-// buildOutbounds constructs the outbound chain:
-//   vibe-private (Hysteria2) --detour--> company-gateway (Direct) --> Internet
+// buildOutbounds constructs the outbound chain.
+// In proxy mode with an existing L1 (e.g. Clash TUN), sing-box's outbound
+// traffic is automatically captured by L1 — no explicit detour needed.
+// sing-box 1.13+ rejects detour to an empty direct outbound.
 func buildOutbounds(cfg *UserConfig) []interface{} {
 	node := cfg.PrivateNode
 
@@ -252,8 +254,6 @@ func buildOutbounds(cfg *UserConfig) []interface{} {
 			"insecure":    node.Insecure,
 			"server_name": node.SNI,
 		},
-		// KEY: detour through company gateway (L1)
-		"detour": "company-gateway",
 	}
 
 	// Add port hopping if configured
@@ -262,26 +262,18 @@ func buildOutbounds(cfg *UserConfig) []interface{} {
 		privateOutbound["hop_interval"] = "30s"
 	}
 
-	// L1: Company gateway (transparent, direct connection)
-	companyGateway := map[string]interface{}{
-		"type": "direct",
-		"tag":  "company-gateway",
-	}
-
-	// Direct outbound for bypassed traffic
+	// Direct outbound for bypassed traffic and DNS resolution
 	directOut := map[string]interface{}{
 		"type": "direct",
 		"tag":  "direct-out",
 	}
 
-	// block and dns outbounds removed in sing-box 1.13 — use rule actions instead
-
 	return []interface{}{
 		privateOutbound,
-		companyGateway,
 		directOut,
 	}
 }
+
 
 // buildRoute constructs the routing rules.
 // Uses sing-box 1.11+ rule actions (sniff, hijack-dns, reject) instead of legacy outbounds.

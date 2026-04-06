@@ -55,10 +55,10 @@ async function saveSettingsToBackend() {
 async function loadAppInfo() {
   try {
     const info = await GetAppInfo()
-    appVersion.value = info?.version || '0.6.1'
+    appVersion.value = info?.version || '0.?.?'
     appGo.value = info?.go || '1.26.1'
   } catch (err) {
-    appVersion.value = '0.6.1'
+    appVersion.value = '0.?.?'
   }
 }
 

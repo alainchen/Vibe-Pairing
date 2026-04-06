@@ -136,19 +136,20 @@ func TestSingboxJSON_ValidStructure(t *testing.T) {
 		}
 	}
 
-	// Outbounds must have detour chain
+	// Outbounds: vibe-private + direct-out (company-gateway removed in 1.13)
 	outbounds, _ := parsed["outbounds"].([]interface{})
-	if len(outbounds) < 3 {
-		t.Errorf("Expected at least 3 outbounds (block/dns removed in 1.13), got %d", len(outbounds))
+	if len(outbounds) < 2 {
+		t.Errorf("Expected at least 2 outbounds, got %d", len(outbounds))
 	}
 
-	// First outbound must be hysteria2 with detour
+	// First outbound must be hysteria2
 	first, _ := outbounds[0].(map[string]interface{})
 	if first["type"] != "hysteria2" {
 		t.Errorf("First outbound should be hysteria2, got %v", first["type"])
 	}
-	if first["detour"] != "company-gateway" {
-		t.Errorf("Detour should be 'company-gateway', got %v", first["detour"])
+	// No detour in 1.13+ (Clash TUN captures outbound automatically)
+	if _, hasDetour := first["detour"]; hasDetour {
+		t.Error("sing-box 1.13+ should NOT have detour on Hysteria2 outbound")
 	}
 
 	// Port hopping should be present

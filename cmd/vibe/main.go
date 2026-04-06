@@ -18,7 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const version = "0.6.4"
+var Version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -50,7 +50,7 @@ func main() {
 	case "server":
 		cmdServerDeploy()
 	case "version":
-		fmt.Printf("vibe-pairing v%s\n", version)
+		fmt.Printf("vibe-pairing v%s\n", Version)
 	case "help", "-h", "--help":
 		printUsage()
 	default:

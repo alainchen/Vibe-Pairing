@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, shallowRef, watch } from 'vue'
+import { ref, computed, shallowRef, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dashboard from './views/Dashboard.vue'
 import Security from './views/Security.vue'
@@ -8,11 +8,25 @@ import Logs from './views/Logs.vue'
 import Settings from './views/Settings.vue'
 import Debug from './views/Debug.vue'
 import Toast from './components/Toast.vue'
+import { GetAppInfo } from '../bindings/github.com/AlainChen/vibe-pairing/gui/app'
 
 const { t } = useI18n()
 
 const currentPage = ref('dashboard')
 const connected = ref(false)
+const appVersion = ref('')
+
+onMounted(async () => {
+  try {
+    const info = await GetAppInfo()
+    if (info && info.version) {
+      appVersion.value = 'v' + info.version
+    }
+  } catch (e) {
+    console.error("Failed to load app version:", e)
+    appVersion.value = "v0.?.?"
+  }
+})
 
 const pageComponents: Record<string, any> = {
   dashboard: Dashboard,
@@ -76,7 +90,7 @@ const pages = [
       <Toast />
 
       <footer class="status-bar">
-        <span>Vibe-Pairing v0.6.1</span>
+        <span>Vibe-Pairing {{ appVersion }}</span>
         <span>|</span>
         <span>{{ connected ? '● ' + t('connection.connected', 'Online') : '○ ' + t('connection.disconnected', 'Offline') }}</span>
       </footer>

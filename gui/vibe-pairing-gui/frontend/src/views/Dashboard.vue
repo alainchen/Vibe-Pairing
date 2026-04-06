@@ -89,7 +89,9 @@ onMounted(() => {
 
   unlistenerLog = Events.On("tunnel_log", (event: any) => {
       const logLine = event.data[0] as string;
-      const lines = logLine.trim().split('\n');
+      // Strip ANSI escape codes
+      const cleanLine = logLine.replace(/\x1b\[[0-9;]*[mGKH]/g, '').trim();
+      const lines = cleanLine.split('\n');
       for (const line of lines) {
           if (line) {
              activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: line });

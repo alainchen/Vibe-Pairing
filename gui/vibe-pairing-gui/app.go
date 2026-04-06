@@ -189,7 +189,7 @@ func (a *App) CheckHealth(server string, port int, sni string) HealthResult {
 	}
 	r := probe.CheckHealth(server, port, sni)
 	return HealthResult{
-		Status: string(r.Status),
+		Status: strings.ToLower(r.Status.String()),
 		RTT:    r.RTT.Milliseconds(),
 		Error:  r.Error,
 	}
@@ -526,10 +526,13 @@ func (a *App) SaveSettings(settings AppSettings) string {
 
 // --- Utility ---
 
+// Version is injected during CI/CD build via ldflags
+var Version = "dev"
+
 // GetAppInfo returns version and build info.
 func (a *App) GetAppInfo() map[string]string {
 	return map[string]string{
-		"version": "0.4.0",
+		"version": Version,
 		"name":    "Vibe-Pairing",
 		"go":      "1.26.1",
 	}

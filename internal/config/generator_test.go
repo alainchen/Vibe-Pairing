@@ -55,15 +55,11 @@ func TestGenerateJSON_ValidConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("detour_chain_exists", func(t *testing.T) {
-		// The critical nesting logic: Hysteria2 outbound must detour through company-gateway
-		if !strings.Contains(jsonStr, `"detour": "company-gateway"`) {
-			t.Error("missing detour chain: vibe-private should detour through company-gateway")
-		}
-	})
+	// detour chain removed: sing-box 1.13+ rejects empty direct detour.
+	// With Clash TUN, traffic is automatically captured by L1.
 
 	t.Run("outbound_tags_present", func(t *testing.T) {
-		requiredTags := []string{"vibe-private", "company-gateway", "direct-out"}
+		requiredTags := []string{"vibe-private", "direct-out"}
 		for _, tag := range requiredTags {
 			if !strings.Contains(jsonStr, `"tag": "`+tag+`"`) {
 				t.Errorf("missing outbound tag: %s", tag)
