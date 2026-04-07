@@ -1,124 +1,154 @@
-# Vibe-Pairing v0.6.8 服务端部署指南
+# Vibe-Pairing v0.6.8 — Server Deployment Guide
 
-> 📌 **受众**：要帮 Alain 搭建服务器的朋友
-> 📌 **效果**：帮 Alain 提供一个私人出口节点，供 `vibe run` 连接使用
-
----
-
-## 第一步：确认你的网络环境
-
-在你的电脑/服务器上打开浏览器访问 <https://ipinfo.io>，记下显示的 IP。
-
-| 情况 | 你的网络类型 | 后续步骤 |
-|------|-------------|---------|
-| 有公网 IP（IP 和路由器一致） | 直连 ✅ | 跳到第二步 |
-| IP 是 `100.x.x.x` / `10.x.x.x` | 运营商 NAT ⚠️ | 打电话给运营商申请公网 IP |
-| 有路由器，IP 不同 | 家庭 NAT | 需要路由器端口映射（见下方） |
+This guide walks you through deploying a Vibe-Pairing Hysteria2 server node. Once deployed, clients can connect using the `vibe run` command or the GUI.
 
 ---
 
-## 第二步：下载并运行服务端
+## Prerequisites
 
-### Windows（推荐）
+| Requirement | Details |
+|-------------|---------|
+| Public IP | Required. See network check below. |
+| Open ports | UDP 443 + TCP 443 (inbound) |
+| OS | Windows 10/11, Ubuntu 20.04+, or Debian 11+ |
+| Privileges | Administrator / root |
 
-从 [GitHub Releases v0.6.8](https://github.com/AlainChen/Vibe-Pairing/releases/tag/v0.6.8) 下载：
-- `vibe-windows-amd64.exe` → 改名 `vibe.exe`
-- `sing-box-windows-amd64.exe` → 改名 `sing-box.exe`
+### Verify your network
 
-两个文件放同一目录（如 `C:\vibe\`），以 **管理员身份** 打开 PowerShell：
+Open <https://ipinfo.io> in a browser and note your IP address.
 
-```powershell
-cd C:\vibe
-.\vibe.exe server deploy --port 443 --password "你自己设的密码"
-```
+| IP comparison | Type | Action |
+|---------------|------|--------|
+| Same as your local IP | Public IP ✅ | Proceed directly |
+| Different, local is `192.168.x.x` | Home NAT | Configure port forwarding (see Step 4) |
+| Local IP starts with `100.x` / `10.x` | Carrier-grade NAT | Contact your ISP for a public IP |
 
-输出中会显示：
-```
-Server:   你的公网IP
-Port:     443
-Password: 你自己设的密码
-```
+---
 
-**把这三行发给 Alain**。
+## Step 1: Download Vibe CLI
 
-### Linux（有 Docker）
+Download the latest release from [GitHub Releases v0.6.8](https://github.com/AlainChen/Vibe-Pairing/releases/tag/v0.6.8).
+
+**Windows:** Download `vibe-windows-amd64.exe` and `sing-box-windows-amd64.exe`. Place both in `C:\vibe\`.
+
+**Linux:**
 
 ```bash
 curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/download/v0.6.8/vibe-linux-amd64 \
-  -o /usr/local/bin/vibe && chmod +x /usr/local/bin/vibe
-
-vibe server deploy --port 443 --password "你自己设的密码"
+  -o /usr/local/bin/vibe
+chmod +x /usr/local/bin/vibe
 ```
 
 ---
 
-## 第三步：开放防火墙
+## Step 2: Deploy the Server
 
-### Windows 防火墙
+Run the following command with administrator / root privileges.
+
+**Windows (PowerShell as Administrator):**
 
 ```powershell
-# 管理员 PowerShell 运行
+cd C:\vibe
+.\vibe.exe server deploy --port 443 --password "your-chosen-password"
+```
+
+**Linux:**
+
+```bash
+vibe server deploy --port 443 --password "your-chosen-password"
+```
+
+The command outputs the connection details. **Share these with the client user:**
+
+```
+Server:   <your public IP>
+Port:     443
+Password: your-chosen-password
+SNI:      www.microsoft.com
+```
+
+Or generate a shareable link:
+
+```bash
+vibe link encode --server <IP> --port 443 --password "your-chosen-password"
+# Output: vide://eyJz...  (share this via an encrypted chat)
+```
+
+---
+
+## Step 3: Configure the Firewall
+
+**Windows:**
+
+```powershell
+# Run as Administrator
 netsh advfirewall firewall add rule name="Vibe UDP 443" dir=in action=allow protocol=UDP localport=443
 netsh advfirewall firewall add rule name="Vibe TCP 443" dir=in action=allow protocol=TCP localport=443
 ```
 
-### Linux（UFW）
+**Linux (UFW):**
 
 ```bash
 ufw allow 443/udp && ufw allow 443/tcp && ufw reload
 ```
 
-> ⚠️ 云服务器（腾讯云/阿里云/AWS）还需在**安全组**额外放行 UDP 443。
+> **Cloud providers** (AWS, Alibaba Cloud, Tencent Cloud, etc.): You must also open UDP 443 in the **Security Group** settings, not just the OS firewall.
 
 ---
 
-## 第四步：路由器端口映射（家庭宽带必须）
+## Step 4: Port Forwarding (Home Networks Only)
 
-如果你是家庭宽带（IP 和 `ipconfig` 不一致）：
+If you are behind a home router:
 
-1. 登录路由器管理界面（通常 `192.168.1.1`）
-2. 找"端口映射"/"端口转发"/"Virtual Server"
-3. 添加规则：
-   - 外部端口：`443`
-   - 内部 IP：你电脑的局域网 IP（`ipconfig` 里的 IPv4）
-   - 内部端口：`443`
-   - 协议：**UDP + TCP**（必须选 UDP，Hysteria2 是 QUIC/UDP 协议）
+1. Log in to your router admin panel (usually `http://192.168.1.1`)
+2. Find **Port Forwarding** / **Virtual Server** settings
+3. Add a rule:
+   - **External port:** 443
+   - **Internal IP:** your PC's local IP (run `ipconfig` on Windows to find it)
+   - **Internal port:** 443
+   - **Protocol:** UDP + TCP
 
-> 如果 IP 不固定，建议配置路由器自带的 DDNS，或用 [DuckDNS](https://www.duckdns.org/)（免费）。
+> **Important:** Hysteria2 uses QUIC (UDP). TCP-only forwarding will not work.
+
+**Dynamic IP:** If your public IP changes frequently, configure DDNS on your router or use [DuckDNS](https://www.duckdns.org/) (free). Share the DDNS hostname instead of the IP.
 
 ---
 
-## 第五步：开机自启（Windows）
+## Step 5: Enable Auto-Start (Windows)
+
+To keep the server running after reboots, install it as a Windows service using [NSSM](https://nssm.cc/download):
 
 ```powershell
-# 下载 NSSM: https://nssm.cc/download，放到 C:\vibe\
+# Place nssm.exe in C:\vibe\
 .\nssm.exe install VibePairing "C:\vibe\sing-box.exe" "run -c C:\vibe\server-config.json"
+.\nssm.exe set VibePairing AppDirectory "C:\vibe"
 Start-Service VibePairing
 ```
 
 ---
 
-## 验证服务正常
+## Verify the Deployment
 
 ```powershell
-# Windows
+# Windows: confirm UDP port is listening
 netstat -ano | findstr ":443"
-# 应该看到 UDP 0.0.0.0:443 LISTENING
+# Expected: UDP    0.0.0.0:443    *:*
 ```
 
 ```bash
-# Linux
+# Linux: confirm UDP port is listening
 ss -ulnp | grep 443
-docker logs vibe-server -f
+docker logs vibe-server -f   # if using Docker mode
 ```
 
 ---
 
-## 故障排查
+## Troubleshooting
 
-| 症状 | 原因 | 解决 |
-|------|------|------|
-| 连接超时 | UDP 没放行 | 检查防火墙 + 路由器端口映射 |
-| 握手失败 | sing-box 没在跑 | `Get-Service VibePairing` 或重启 |
-| 连上但立刻断 | 密码错误 | 确认密码和 Alain 配置一致 |
-| IP 没变成你的 | 隧道没走 L2 | 让 Alain 检查 sing-box 路由配置 |
+| Symptom | Likely Cause | Fix |
+|---------|-------------|-----|
+| Connection timeout | UDP 443 blocked | Check OS firewall and router port forwarding |
+| Handshake fails | sing-box not running | `Get-Service VibePairing` or restart service |
+| Connected but disconnects immediately | Wrong password | Verify password matches client config |
+| Client IP unchanged | Routing misconfigured | Check sing-box route config on server |
+| High latency | ISP QoS on UDP 443 | Try port 8443 or 50000 instead |
