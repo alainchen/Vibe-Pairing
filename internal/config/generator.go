@@ -109,7 +109,7 @@ func GenerateSingboxConfig(cfg *UserConfig) (*SingboxConfig, error) {
 			Level:     "info",
 			Timestamp: true,
 		},
-		DNS:       buildDNS(cfg),
+		DNS:       buildDNS(cfg, mode),
 		Inbounds:  inbounds,
 		Outbounds: buildOutbounds(cfg),
 		Route:     buildRoute(cfg),
@@ -135,7 +135,9 @@ func GenerateJSON(cfg *UserConfig) ([]byte, error) {
 
 // buildDNS constructs the DNS section with anti-leak DoH/DoT.
 // Uses sing-box 1.12+ new DNS server format (type-based, not address-based).
-func buildDNS(cfg *UserConfig) SingboxDNS {
+// In proxy mode, fake-IP is disabled: SOCKS5 clients send domain names directly,
+// so fake-IP would cause the remote server to receive unresolvable fake addresses.
+func buildDNS(cfg *UserConfig, mode string) SingboxDNS {
 	fakeIPv4Range := cfg.DNS.FakeIPv4Range
 	if fakeIPv4Range == "" {
 		fakeIPv4Range = "198.18.0.0/15"
@@ -161,8 +163,11 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 		},
 	}
 
-	// Add Fake-IP server if enabled
-	if cfg.DNS.FakeIP {
+	// Fake-IP only works in TUN mode (where sing-box intercepts all DNS queries).
+	// In proxy mode, apps send domain names through SOCKS5 directly — fake-IP is harmful.
+	useFakeIP := cfg.DNS.FakeIP && mode != "proxy"
+
+	if useFakeIP {
 		servers = append(servers, map[string]interface{}{
 			"type": "fakeip",
 			"tag":  "dns-fakeip",
@@ -178,7 +183,7 @@ func buildDNS(cfg *UserConfig) SingboxDNS {
 
 	rules := []interface{}{}
 
-	if cfg.DNS.FakeIP {
+	if useFakeIP {
 		rules = append(rules, map[string]interface{}{
 			"query_type": []string{"A", "AAAA"},
 			"server":     "dns-fakeip",
