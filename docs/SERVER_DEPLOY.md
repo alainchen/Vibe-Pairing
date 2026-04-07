@@ -1,12 +1,66 @@
 # Vibe-Pairing v0.6.8 服务端部署指南
 
-> 适用于：你朋友的 Linux VPS，需要一个公网 IP 和 root 权限
+> 适用于：你朋友的服务器（Windows 或 Linux），需要一个公网 IP
 
 ---
 
-## 前提条件
+## Windows 部署（推荐，无需 Docker）
 
-- Linux VPS（Ubuntu 20.04+ / Debian 11+ 推荐）
+### 第一步：下载 vibe CLI 和 sing-box
+
+从 [GitHub Releases v0.6.8](https://github.com/AlainChen/Vibe-Pairing/releases/tag/v0.6.8) 下载：
+- `vibe-windows-amd64.exe` → 改名为 `vibe.exe`，放到 `C:\vibe\`
+- `sing-box-windows-amd64.exe` → 改名为 `sing-box.exe`，放到 `C:\vibe\`
+
+### 第二步：生成服务端配置
+
+用管理员身份打开 PowerShell：
+
+```powershell
+cd C:\vibe
+.\vibe.exe server deploy --port 443 --password "你设定的密码"
+```
+
+这会生成 `C:\vibe\server-config.json`，并尝试启动 sing-box。
+
+### 第三步：作为 Windows 服务运行（开机自启）
+
+下载 [NSSM](https://nssm.cc/download)（`nssm.exe` 放到 `C:\vibe\`）：
+
+```powershell
+# 注册为 Windows 服务
+.\nssm.exe install VibePairing "C:\vibe\sing-box.exe" "run -c C:\vibe\server-config.json"
+.\nssm.exe set VibePairing AppDirectory "C:\vibe"
+Start-Service VibePairing
+```
+
+### 第四步：验证运行
+
+```powershell
+# 查看服务状态
+Get-Service VibePairing
+
+# 查看 UDP 端口是否在监听
+netstat -ano | findstr ":443"
+```
+
+### 第五步：开放防火墙
+
+```powershell
+# 管理员身份运行
+netsh advfirewall firewall add rule name="Vibe UDP 443" dir=in action=allow protocol=UDP localport=443
+netsh advfirewall firewall add rule name="Vibe TCP 443" dir=in action=allow protocol=TCP localport=443
+```
+
+> ⚠️ 如果服务器是云服务商（腾讯云、阿里云等），还需在**安全组**里放行 UDP/TCP 443。
+
+---
+
+## Linux 部署（Docker 方式）
+
+### 前提条件
+
+- Ubuntu 20.04+ / Debian 11+
 - 公网 IP，**UDP 443 端口开放**
 - 安装了 Docker
 
@@ -14,34 +68,6 @@
 ```bash
 curl -fsSL https://get.docker.com | sh
 ```
-
----
-
-## 第一步：下载 vibe CLI
-
-从 GitHub Release 下载最新 v0.6.8：
-
-```bash
-# Linux x64
-curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/download/v0.6.8/vibe-linux-amd64 -o /usr/local/bin/vibe
-chmod +x /usr/local/bin/vibe
-vibe version
-```
-
----
-
-## 第二步：一键部署
-
-```bash
-vibe server deploy --port 443 --password "你设定的密码"
-```
-
-这会自动：
-1. 下载 sing-box 1.13.4
-2. 生成 Hysteria2 配置
-3. 启动 Docker 容器（自动重启）
-
----
 
 ## 第三步：验证服务正常运行
 
