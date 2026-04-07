@@ -24,7 +24,10 @@
 - [ ] 🌐 Verify Hysteria2 password on server (`~/.vibe-pairing/server/config.yaml`) — ask friend to check
 - [ ] 🏠 E2E connection test from home network (company network blocks UDP 443)
 - [ ] **Kill Switch**: Completely unimplemented — returns `disabled` state. Needs real `netsh`/`iptables`/`pf` integration
-- [ ] **GUI Connection Mode selector**: Backend supports TUN/proxy toggle, no UI dropdown yet
+- [ ] **GUI Connection Mode selector**: Backend supports TUN/proxy toggle, no UI dropdown in Config.vue yet
+- [ ] **Proxy DNS privacy**: fake-IP disabled in proxy mode (by design); future: route DNS via SOCKS5 remote resolve to prevent ISP seeing domain queries
+- [ ] **Anti-fingerprint browser**: `vibe browser` only sets Chrome launch flags — not deep fingerprint resistance (no canvas/WebGL spoofing)
+- [ ] **`vibe fix-tz`**: Modifies system timezone (side effect risk); consider switching to `TZ` env var injection instead
 - [ ] Debug Page: Investigate Ping/DNS diagnostic hanging issues
 
 ---
