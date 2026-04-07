@@ -36,7 +36,32 @@ TODO.md            Tracks what's done and what's pending
 
 ---
 
-## Critical Architecture Notes
+## Documentation Map
+
+**When you change something, update these docs in sync:**
+
+| Change Type | Required Doc Updates |
+|-------------|---------------------|
+| New feature / bug fix | `CHANGELOG.md` (add entry), `TODO.md` (mark done/add pending) |
+| CLI command added/changed | `README.md` Quick Start, `README_ZH.md` Quick Start, `docs/GETTING_STARTED.md` |
+| TUN/Proxy behavior or DNS logic | `README.md` Mode Security table, `README_ZH.md`, `AGENTS.md` Known Issues, `handoff.md` Known Issues |
+| Server deploy flow changed | `docs/SERVER_DEPLOY.md`, `docs/SERVER_DEPLOY_ZH.md` |
+| New known issue / unimplemented feature | `AGENTS.md` Known Issues table, `handoff.md` Known Issues table, `TODO.md` Pending |
+| Tagged release (vX.Y.Z) | `CHANGELOG.md`, `TODO.md`, `handoff.md` Current Status version number |
+| Security model change | `README.md` Security Design, `README_ZH.md`, `AGENTS.md` |
+
+**Single source of truth for each topic:**
+
+| Topic | Canonical File |
+|-------|---------------|
+| What's done / pending | `TODO.md` |
+| Version history | `CHANGELOG.md` |
+| Agent/AI onboarding | `AGENTS.md` (this file) + `handoff.md` |
+| User-facing EN docs | `README.md`, `docs/SERVER_DEPLOY.md` |
+| User-facing ZH docs | `README_ZH.md`, `docs/SERVER_DEPLOY_ZH.md` |
+| Developer setup | `docs/GETTING_STARTED.md` |
+| Release process | `docs/RELEASE_GUIDE.md` |
+
 
 ### TUN Mode vs Proxy Mode
 
