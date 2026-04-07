@@ -3,6 +3,44 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### TODO
+- Kill Switch: currently unimplemented (returns `disabled` state) — needs `netsh`/`iptables`/`pf` integration
+- GUI Connection Mode selector: backend supports TUN/proxy toggle but no UI dropdown yet
+- Proxy mode DNS privacy: fake-IP disabled in proxy mode (by design); future work to route DNS via SOCKS5 remote resolve
+- `vibe fix-tz`: modifies system timezone (side effect); consider switching to `TZ` env var injection
+- Anti-fingerprint browser: currently only sets Chrome flags, not a deep fingerprint-resistant browser
+
+---
+
+## [0.6.8] - 2026-04-07
+
+### Fixed
+- **Config.vue TS2345**: `NodeConfig` objects in `SaveConfig`, `GenerateConfig`, and `ExportVideLink` calls were missing the required `mode` field, causing TypeScript compilation error that broke all GUI CI builds
+- **Fake-IP DNS in proxy mode**: `generator.go` now disables fake-IP DNS when `mode=proxy`. In proxy mode, SOCKS5 clients forward domain names directly to the outbound — fake-IP addresses would be forwarded to the remote Hysteria2 server which cannot resolve them, causing 5-second connection timeouts
+
+### Added
+- **Regression test**: `TestGenerateJSON_ProxyMode/no_fakeip_in_proxy_mode` — guards against fake-IP re-enabling in proxy mode
+- **TUN mode test**: `TestGenerateJSON_TUNMode_FakeIPEnabled` — confirms fake-IP is preserved in TUN mode
+- **Server deploy docs**: `SERVER_DEPLOY.md` (EN) and `SERVER_DEPLOY_ZH.md` (ZH) — professional Windows + Linux deployment guide with NSSM service setup, port forwarding, DDNS, and troubleshooting
+
+### Docs
+- README Quick Start corrected to match actual CLI (removed non-existent `--mode docker/native` and `--domain` flags)
+- README and README_ZH now include TUN vs Proxy mode security boundary comparison table
+- Consolidated `SERVER_DEPLOY_HOME.md` into `SERVER_DEPLOY.md`; deleted old file
+
+## [0.6.7] - 2026-04-07
+
+### Added
+- **GUI Proxy Mode**: `StartTunnel` now defaults to `proxy` mode (SOCKS5/HTTP on `:7891`) instead of TUN mode, preventing network-wide disconnects when authentication fails
+- **i18n keys**: `connected_proxy` and `connected_tun` status messages added to `en.json`, `zh.json`, `ja.json`
+- **go mod tidy**: Added `golang.org/x/net` dependency for proxy probe functionality
+
+### Fixed
+- **Activity log garbled text**: Enhanced ANSI escape sequence stripping in `Dashboard.vue` `tunnel_log` handler — added non-UTF-8 character filter (`\ufffd` removal) and garbage line filter (< 2 chars)
+- **NodeConfig mode persistence**: `SaveConfig` and `LoadConfig` now include `mode` field for persistence to `~/.vibe-pairing/config.yaml`
+
 ## [0.6.6] - 2026-04-06
 
 ### Added

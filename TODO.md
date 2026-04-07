@@ -8,17 +8,24 @@
 ## 🎯 Current Phase (v0.6.x): Stabilization
 *Focus: Locking down GUI stability, squashing critical bugs, establishing bulletproof CI/CD pipelines.*
 
-### Recent Fixes (v0.6.6)
-- [x] **Dynamic Versioning**: `ldflags` integration to automatically fetch versions from GitHub tags.
-- [x] **Privacy Scrub**: Rewrote git history to purge accidentally pushed passwords and implemented rigorous `.gitignore`.
-- [x] **GUI Polish**: Stripped ANSI color codes out of real-time logs and fixed false-negative Dashboard offline bugs.
+### Completed in v0.6.8
+- [x] **Config.vue TS2345**: Fixed missing `mode` field in `NodeConfig` literal objects (broke all GUI CI builds)
+- [x] **Fake-IP in proxy mode**: Disabled fake-IP DNS when mode=proxy (prevented Hysteria2 timeout)
+- [x] **Server deploy docs**: Wrote professional EN + ZH server deployment guides (Windows / Linux / home NAT)
+- [x] **README Quick Start**: Corrected CLI commands, removed non-existent `--mode docker` flags
+- [x] **TUN vs Proxy security boundary**: Documented in both READMEs
+
+### Completed in v0.6.7
+- [x] **GUI proxy mode default**: `StartTunnel` now defaults to proxy mode (no more network-wide disconnect on auth failure)
+- [x] **Activity log ANSI stripping**: Fixed garbled text in Dashboard Recent Activity feed
+- [x] **i18n**: Added `connected_proxy` / `connected_tun` status keys (en/zh/ja)
 
 ### Pending High-Priority
-- [ ] 🌐 Go onto the `119.*.*.*` server and verify the actual Hysteria2 generated password in `~/.vibe-pairing/server/config.yaml`.
-- [ ] 🏠 Verify E2E connection after fixing the password mismatch.
-- [ ] 🏠 i18n: Complete Vue template dictionary abstraction (6 pages).
-- [ ] 🏠 GUI: Server deploy management panel natively in Wails.
-- [ ] 🏠 Debug Page: Investigate Ping/DNS diagnostic hanging issues.
+- [ ] 🌐 Verify Hysteria2 password on server (`~/.vibe-pairing/server/config.yaml`) — ask friend to check
+- [ ] 🏠 E2E connection test from home network (company network blocks UDP 443)
+- [ ] **Kill Switch**: Completely unimplemented — returns `disabled` state. Needs real `netsh`/`iptables`/`pf` integration
+- [ ] **GUI Connection Mode selector**: Backend supports TUN/proxy toggle, no UI dropdown yet
+- [ ] Debug Page: Investigate Ping/DNS diagnostic hanging issues
 
 ---
 

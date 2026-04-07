@@ -103,43 +103,49 @@ Vibe-Pairing features a fully-fledged, cross-platform native GUI built with **Wa
 
 ### 1. Server Deployment (Remote Node)
 
-We employ a "Headless Stealth" architecture with zero public dashboards to prevent fingerprinting. Deploy via the built-in subcommand:
+SSH into your Linux VPS or Windows server and run:
 
-**Docker Mode (Strongly Recommended)**
 ```bash
-# Includes Microsoft SNI Masquerade
-vibe server deploy --mode docker --port 443 --password "your-secret-password" --domain "www.microsoft.com"
+# Linux
+vibe server deploy --port 443 --password "your-secret-password"
+
+# Windows (PowerShell, as Administrator)
+.\vibe.exe server deploy --port 443 --password "your-secret-password"
 ```
 
-**Native Mode (Bare Metal)**
-```bash
-vibe server deploy --mode native --port 443 --password "your-secret-password" --domain "www.microsoft.com"
-```
+> The command outputs the connection details (IP, port, password). Share them with your client via an encrypted channel, or use `vibe link encode` to generate a `vide://` share link.
 
-*See the official [Getting Started](docs/GETTING_STARTED.md) for NAS, Linux, and Windows specifics.*
+*See [SERVER_DEPLOY.md](docs/SERVER_DEPLOY.md) / [SERVER_DEPLOY_ZH.md](docs/SERVER_DEPLOY_ZH.md) for port forwarding, DDNS, firewall, and auto-start instructions.*
 
 ### 2. Client Usage
 
 ```bash
-# Edit config with remote node info
+# Edit your config with the node info provided by your server
 cp configs/example.yaml my-config.yaml
 
-# Security check
+# Pre-flight security audit
 vibe check
 
-# Generate sing-box config
-vibe generate -c my-config.yaml -o singbox.json
+# Start tunnel — choose a mode:
 
-# Start tunnel (TUN mode, system-wide)
+# TUN mode (system-wide, requires admin/root, full DNS + IPv6 protection)
 vibe run --config my-config.yaml
 
-# Or proxy mode (SOCKS5+HTTP, no admin needed)
+# Proxy mode (SOCKS5+HTTP on 127.0.0.1:7891, no admin needed, safe for corporate networks)
 vibe run --config my-config.yaml --mode proxy
-# Then set: HTTPS_PROXY=socks5://127.0.0.1:7891
-
-# Or one-click launch
-vibe launch --config my-config.yaml --app browser --country JP
+# Then set in your terminal or AI IDE: HTTPS_PROXY=socks5://127.0.0.1:7891
 ```
+
+### Mode Security Comparison
+
+| Protection | TUN Mode | Proxy Mode |
+|------------|----------|------------|
+| Traffic routing | All apps, system-wide | Only apps using the proxy |
+| DNS leak prevention | ✅ (fake-IP + remote DoH) | ⚠️ System DNS may be visible to ISP |
+| IPv6 leak block | ✅ Route-level | ❌ System IPv6 bypasses proxy |
+| Admin privileges | Required | Not required |
+| Corporate network safe | ⚠️ May disconnect | ✅ Safe |
+
 
 ## Tech Stack
 

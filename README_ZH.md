@@ -94,42 +94,48 @@ Result: [PASS] Ready
 
 ### 1. 服务端部署 (远端节点)
 
-为了防护指纹识别，我们采用“无头隐蔽”架构，无任何公开面板。通过内置子命令一键部署：
+SSH 连入你的 Linux VPS 或 Windows 服务器，运行：
 
-**Docker 模式 (强烈推荐)**
 ```bash
-# 启用 Microsoft SNI 伪装以防止主动探测
-vibe server deploy --mode docker --port 443 --password "your-secret-password" --domain "www.microsoft.com"
+# Linux
+vibe server deploy --port 443 --password "你设定的密码"
+
+# Windows（以管理员身份打开 PowerShell）
+.\vibe.exe server deploy --port 443 --password "你设定的密码"
 ```
 
-**原生模式 (直接运行)**
-```bash
-vibe server deploy --mode native --port 443 --password "your-secret-password" --domain "www.microsoft.com"
-```
+> 命令执行后会输出连接信息（IP、端口、密码）。通过端对端加密通道发给客户端，或用 `vibe link encode` 生成 `vide://` 分享链接。
 
-*完整的多平台 (NAS/Linux/Windows) 部署规范，请参阅深入的 [Getting Started](docs/GETTING_STARTED.md)*。
+*完整部署指南（端口映射、DDNS、防火墙、开机自启）请参阅 [SERVER_DEPLOY_ZH.md](docs/SERVER_DEPLOY_ZH.md)。*
 
 ### 2. 客户端使用
 
 ```bash
-# 编辑配置
+# 编辑配置，填入服务端提供的连接信息
 cp configs/example.yaml my-config.yaml
 
 # 安全预检
 vibe check
 
-# TUN 模式（全局，需管理员）
+# 选择隧道模式：
+
+# TUN 模式（全局代理，需管理员权限，DNS + IPv6 全保护）
 vibe run --config my-config.yaml
 
-# 代理模式（SOCKS5+HTTP，无需管理员）
+# 代理模式（SOCKS5+HTTP，无需管理员，适合公司网络）
 vibe run --config my-config.yaml --mode proxy
-# 然后设置: HTTPS_PROXY=socks5://127.0.0.1:7891
-
-# 一键启动 (隧道 + 审计 + 时区修复 + 启动浏览器)
-vibe launch --config my-config.yaml --app browser --country JP
+# 然后在终端或 AI IDE 中设置: HTTPS_PROXY=socks5://127.0.0.1:7891
 ```
 
-详细指南: [Getting Started](docs/GETTING_STARTED.md)
+### 模式安全对比
+
+| 安全保护 | TUN 模式 | 代理模式 |
+|---------|---------|---------|
+| 流量覆盖范围 | 全系统所有应用 | 仅设置了代理的应用 |
+| DNS 防泄漏 | ✅（Fake-IP + 远端 DoH） | ⚠️ 系统 DNS 可能对 ISP 可见 |
+| IPv6 防泄漏 | ✅ 路由层拦截 | ❌ 系统 IPv6 绕过代理 |
+| 是否需要管理员 | 是 | 否 |
+| 公司网络安全 | ⚠️ 可能断网 | ✅ 安全 |
 
 ## 技术栈
 

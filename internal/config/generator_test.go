@@ -407,4 +407,61 @@ func TestGenerateJSON_ProxyMode(t *testing.T) {
 			t.Error("proxy mode should still have DNS servers")
 		}
 	})
+
+	// Regression: fake-IP must be disabled in proxy mode.
+	// When enabled, SOCKS5 clients receive fake IPs that the remote Hysteria2 server
+	// cannot resolve, causing a 5-second connection timeout.
+	t.Run("no_fakeip_in_proxy_mode", func(t *testing.T) {
+		if strings.Contains(jsonStr, `"type": "fakeip"`) {
+			t.Error("proxy mode must NOT include fakeip DNS server — SOCKS5 clients send domain names directly, fake IPs cause Hysteria2 timeout")
+		}
+		if strings.Contains(jsonStr, `"dns-fakeip"`) {
+			t.Error("proxy mode must NOT reference dns-fakeip in DNS rules")
+		}
+	})
+}
+
+// TestGenerateJSON_TUNMode_FakeIPEnabled validates that fake-IP IS enabled in TUN mode.
+// TUN mode intercepts all DNS queries, so fake-IP works correctly there.
+func TestGenerateJSON_TUNMode_FakeIPEnabled(t *testing.T) {
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "203.0.113.1",
+			Port:     443,
+			Password: "test-password",
+			Protocol: "hysteria2",
+		},
+		DNS: DNSConfig{
+			FakeIP:    true,
+			RemoteDNS: "https://8.8.8.8/dns-query",
+		},
+		TUN: TUNConfig{
+			Mode: "tun", // explicit TUN mode
+		},
+	}
+
+	jsonBytes, err := GenerateJSON(cfg)
+	if err != nil {
+		t.Fatalf("GenerateJSON failed: %v", err)
+	}
+
+	jsonStr := string(jsonBytes)
+
+	t.Run("has_tun_inbound", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"type": "tun"`) {
+			t.Error("TUN mode should use 'tun' inbound type")
+		}
+	})
+
+	t.Run("fakeip_enabled_in_tun_mode", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"type": "fakeip"`) {
+			t.Error("TUN mode with FakeIP:true should include fakeip DNS server")
+		}
+	})
+
+	t.Run("fakeip_rule_present", func(t *testing.T) {
+		if !strings.Contains(jsonStr, `"dns-fakeip"`) {
+			t.Error("TUN mode should have dns-fakeip rule")
+		}
+	})
 }
