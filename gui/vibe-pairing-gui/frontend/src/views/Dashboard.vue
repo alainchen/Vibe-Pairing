@@ -70,7 +70,11 @@ async function toggleConnection() {
       if (err) {
         activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Start error: ${err}` })
       } else {
-        activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: 'Tunnel connected' })
+        const mode = (cfg as any).mode || 'proxy'
+        const info = mode === 'proxy'
+          ? 'Tunnel connected (Proxy mode: SOCKS5 on :7891)'
+          : 'Tunnel connected (TUN mode: system-wide)'
+        activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: info })
         await syncStatus()
       }
     } catch (e: any) {
@@ -88,14 +92,22 @@ onMounted(() => {
   })
 
   unlistenerLog = Events.On("tunnel_log", (event: any) => {
-      const logLine = event.data[0] as string;
-      // Strip ANSI escape codes
-      const cleanLine = logLine.replace(/\x1b\[[0-9;]*[mGKH]/g, '').trim();
+      const rawLine = event.data[0] as string;
+      // Strip ANSI escape sequences (colors, cursor movement, etc.)
+      // eslint-disable-next-line no-control-regex
+      let cleanLine = rawLine.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
+      // Strip other control characters except newline/tab
+      // eslint-disable-next-line no-control-regex
+      cleanLine = cleanLine.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+      // Strip non-UTF8 replacement characters
+      cleanLine = cleanLine.replace(/\ufffd/g, '');
+
       const lines = cleanLine.split('\n');
       for (const line of lines) {
-          if (line) {
-             activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: line });
-          }
+          const trimmed = line.trim();
+          // Skip empty or garbage lines (less than 3 printable chars)
+          if (!trimmed || trimmed.replace(/[^a-zA-Z0-9]/g, '').length < 2) continue;
+          activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: trimmed });
       }
       if (activities.value.length > 50) {
           activities.value = activities.value.slice(0, 50);

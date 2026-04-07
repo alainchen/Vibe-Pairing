@@ -97,10 +97,27 @@ func (a *App) GetConnectionStatus() ConnectionStatus {
 
 // StartTunnel starts the sing-box tunnel and returns an empty string on success, or an error message on failure.
 func (a *App) StartTunnel(server string, port int, password string) string {
+	// Load full config from disk to get mode and other settings
+	home, _ := os.UserHomeDir()
+	cfgPath := filepath.Join(home, ".vibe-pairing", "config.yaml")
+
 	cfg := config.DefaultUserConfig()
+	if data, err := os.ReadFile(cfgPath); err == nil {
+		_ = yaml.Unmarshal(data, cfg)
+	}
+
+	// Override with values from GUI
 	cfg.PrivateNode.Server = server
 	cfg.PrivateNode.Port = port
 	cfg.PrivateNode.Password = password
+
+	// Default to proxy mode to avoid network disruption (TUN requires admin + correct auth)
+	if cfg.TUN.Mode == "" {
+		cfg.TUN.Mode = "proxy"
+	}
+	if cfg.TUN.ListenPort == 0 {
+		cfg.TUN.ListenPort = 7891
+	}
 
 	err := a.tunnel.Start(cfg)
 	if err != nil {
@@ -221,6 +238,8 @@ type NodeConfig struct {
 	Port     int    `json:"port"`
 	Password string `json:"password"`
 	SNI      string `json:"sni"`
+	// Mode: "proxy" (default, SOCKS5+HTTP, no admin needed) or "tun" (system-wide, requires admin)
+	Mode string `json:"mode"`
 }
 
 // SaveConfig persists the server config to disk.
@@ -231,6 +250,11 @@ func (a *App) SaveConfig(node NodeConfig) string {
 	userCfg.PrivateNode.Password = node.Password
 	if node.SNI != "" {
 		userCfg.PrivateNode.SNI = node.SNI
+	}
+	if node.Mode != "" {
+		userCfg.TUN.Mode = node.Mode
+	} else {
+		userCfg.TUN.Mode = "proxy" // default to proxy for safety
 	}
 
 	data, err := yaml.Marshal(userCfg)
@@ -256,12 +280,17 @@ func (a *App) LoadConfig() NodeConfig {
 
 	data, err := os.ReadFile(cfgPath)
 	if err != nil {
-		return NodeConfig{Port: 443, SNI: "www.microsoft.com"}
+		return NodeConfig{Port: 443, SNI: "www.microsoft.com", Mode: "proxy"}
 	}
 
 	var userCfg config.UserConfig
 	if err := yaml.Unmarshal(data, &userCfg); err != nil {
-		return NodeConfig{Port: 443, SNI: "www.microsoft.com"}
+		return NodeConfig{Port: 443, SNI: "www.microsoft.com", Mode: "proxy"}
+	}
+
+	mode := userCfg.TUN.Mode
+	if mode == "" {
+		mode = "proxy"
 	}
 
 	return NodeConfig{
@@ -269,6 +298,7 @@ func (a *App) LoadConfig() NodeConfig {
 		Port:     userCfg.PrivateNode.Port,
 		Password: userCfg.PrivateNode.Password,
 		SNI:      userCfg.PrivateNode.SNI,
+		Mode:     mode,
 	}
 }
 
