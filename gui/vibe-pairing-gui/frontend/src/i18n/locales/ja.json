@@ -14,6 +14,8 @@
     "connect": "接続",
     "disconnect": "切断",
     "click_to_connect": "下のボタンをクリックして安全なトンネルを確立します",
+    "connected_proxy": "トンネル接続完了（プロキシモード · SOCKS5 :7891）",
+    "connected_tun": "トンネル接続完了（TUNモード · システム全体）",
     "ip": "IPアドレス",
     "isp": "ISP",
     "rtt": "遅延",

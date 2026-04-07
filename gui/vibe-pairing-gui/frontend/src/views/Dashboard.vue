@@ -72,8 +72,8 @@ async function toggleConnection() {
       } else {
         const mode = (cfg as any).mode || 'proxy'
         const info = mode === 'proxy'
-          ? 'Tunnel connected (Proxy mode: SOCKS5 on :7891)'
-          : 'Tunnel connected (TUN mode: system-wide)'
+          ? t('connection.connected_proxy')
+          : t('connection.connected_tun')
         activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: info })
         await syncStatus()
       }

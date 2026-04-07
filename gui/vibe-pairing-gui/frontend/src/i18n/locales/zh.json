@@ -14,6 +14,8 @@
     "connect": "连接",
     "disconnect": "断开",
     "click_to_connect": "点击下方按钮建立安全隧道",
+    "connected_proxy": "隧道已连接（代理模式 · SOCKS5 :7891）",
+    "connected_tun": "隧道已连接（TUN 模式 · 全局代理）",
     "ip": "IP 地址",
     "isp": "运营商",
     "rtt": "延迟",

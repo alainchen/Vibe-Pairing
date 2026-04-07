@@ -14,6 +14,8 @@
     "connect": "Connect",
     "disconnect": "Disconnect",
     "click_to_connect": "Click below to establish secure tunnel",
+    "connected_proxy": "Tunnel connected (Proxy mode · SOCKS5 :7891)",
+    "connected_tun": "Tunnel connected (TUN mode · system-wide)",
     "ip": "IP Address",
     "isp": "ISP",
     "rtt": "RTT",
