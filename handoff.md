@@ -38,7 +38,7 @@ Architecture: `App → sing-box (TUN or SOCKS5 proxy) → Hysteria2 → Friend's
 
 ## Environment Notes
 
-- **Work (公司)**: Zenlayer transparent gateway (exit IP `128.1.214.6`). UDP 443 is blocked → Hysteria2 cannot connect from office. Use **proxy mode** from home.
+- **Work (公司)**: QUIC initial handshake on UDP 443 **passes** (`vibe health` succeeds). However, sustained Hysteria2 data streams fail — likely DPI-based QUIC throttling (gateway allows the initial ClientHello but drops/throttles subsequent QUIC streams). Try ports 8443 or 50000 if 443 is consistently unstable. Also possible: server-side Hysteria2 process issue after handshake.
 - **Home (家里)**: Clash Verge as L1 proxy → use **Clash Merge mode** to avoid TUN conflict
 - **Friend's server**: Windows PC or VPS — see `docs/SERVER_DEPLOY.md` (EN) / `docs/SERVER_DEPLOY_ZH.md` (ZH)
 
