@@ -45,7 +45,7 @@ async function loadSavedConfig() {
 
 async function saveConfig() {
   saveStatus.value = null
-  const err = await SaveConfig({ server: server.value, port: port.value, password: password.value, sni: sni.value })
+  const err = await SaveConfig({ server: server.value, port: port.value, password: password.value, sni: sni.value, mode: '' })
   if (err) {
     saveStatus.value = '❌ ' + err
   } else {
@@ -92,7 +92,7 @@ async function generateCfg() {
   generateStatus.value = null
   try {
     const [path, err] = await GenerateConfig(
-      { server: server.value, port: port.value, password: password.value, sni: sni.value },
+      { server: server.value, port: port.value, password: password.value, sni: sni.value, mode: '' },
       configFormat.value,
       mergePath.value
     )
@@ -151,7 +151,7 @@ async function importVL() {
 
 async function exportVL() {
   try {
-    const [link, err] = await ExportVideLink({ server: server.value, port: port.value, password: password.value, sni: sni.value })
+    const [link, err] = await ExportVideLink({ server: server.value, port: port.value, password: password.value, sni: sni.value, mode: '' })
     if (err) {
       alert('Export failed: ' + err)
       return
