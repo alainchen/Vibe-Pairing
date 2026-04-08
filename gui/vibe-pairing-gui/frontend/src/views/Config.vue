@@ -12,6 +12,8 @@ const server = ref('')
 const port = ref(443)
 const password = ref('')
 const sni = ref('www.microsoft.com')
+const tunnelMode = ref('proxy') // 'proxy' | 'tun'
+const proxyProcesses = ref('') // newline-separated process names
 const videLink = ref('')
 const showPassword = ref(false)
 const testing = ref(false)
@@ -19,7 +21,7 @@ const testResult = ref<string | null>(null)
 const saveStatus = ref<string | null>(null)
 
 // Config generation
-const configFormat = ref('singbox')
+const configFormat = ref('singbox-proxy') // singbox-proxy | singbox-tun
 const mergePath = ref('')
 const generateStatus = ref<string | null>(null)
 const generating = ref(false)
@@ -38,6 +40,7 @@ async function loadSavedConfig() {
     if (cfg.port) port.value = cfg.port
     if (cfg.password) password.value = cfg.password
     if (cfg.sni) sni.value = cfg.sni
+    if (cfg.mode) tunnelMode.value = cfg.mode
   } catch (err) {
     console.error('Load config failed:', err)
   }
@@ -45,11 +48,11 @@ async function loadSavedConfig() {
 
 async function saveConfig() {
   saveStatus.value = null
-  const err = await SaveConfig({ server: server.value, port: port.value, password: password.value, sni: sni.value, mode: '' })
+  const err = await SaveConfig({ server: server.value, port: port.value, password: password.value, sni: sni.value, mode: tunnelMode.value })
   if (err) {
     saveStatus.value = '❌ ' + err
   } else {
-    saveStatus.value = '✅ Saved to ~/.vibe-pairing/config.yaml'
+    saveStatus.value = `✅ Saved (${tunnelMode.value} mode)`
     setTimeout(() => { saveStatus.value = null }, 3000)
   }
 }
@@ -90,16 +93,18 @@ async function testConnection() {
 async function generateCfg() {
   generating.value = true
   generateStatus.value = null
+  // Map UI format to sing-box format for API call
+  const fmt = configFormat.value.startsWith('singbox') ? 'singbox' : configFormat.value
   try {
     const [path, err] = await GenerateConfig(
-      { server: server.value, port: port.value, password: password.value, sni: sni.value, mode: '' },
-      configFormat.value,
+      { server: server.value, port: port.value, password: password.value, sni: sni.value, mode: tunnelMode.value },
+      fmt,
       mergePath.value
     )
     if (err) {
       generateStatus.value = '❌ ' + err
     } else {
-      generateStatus.value = `✅ Generated: ${path}`
+      generateStatus.value = `✅ Generated (${tunnelMode.value}): ${path}`
       setTimeout(() => { generateStatus.value = null }, 5000)
     }
   } catch (e) {
@@ -151,7 +156,7 @@ async function importVL() {
 
 async function exportVL() {
   try {
-    const [link, err] = await ExportVideLink({ server: server.value, port: port.value, password: password.value, sni: sni.value, mode: '' })
+    const [link, err] = await ExportVideLink({ server: server.value, port: port.value, password: password.value, sni: sni.value, mode: tunnelMode.value })
     if (err) {
       alert('Export failed: ' + err)
       return
@@ -213,6 +218,31 @@ onMounted(() => {
         <input v-model="sni" class="input-field" />
       </div>
 
+      <!-- Tunnel Mode -->
+      <div style="margin-bottom: 16px;">
+        <label class="input-label">{{ t('config.tunnel_mode', 'Tunnel Mode') }}</label>
+        <div style="display: flex; gap: 8px;">
+          <button
+            :class="tunnelMode === 'proxy' ? 'btn-primary' : 'btn-secondary'"
+            style="flex: 1; font-size: 13px;"
+            @click="tunnelMode = 'proxy'"
+          >
+            🌐 Proxy (SOCKS5 · No Admin)
+          </button>
+          <button
+            :class="tunnelMode === 'tun' ? 'btn-primary' : 'btn-secondary'"
+            style="flex: 1; font-size: 13px;"
+            @click="tunnelMode = 'tun'"
+          >
+            🔒 TUN (System-wide · Admin Required)
+          </button>
+        </div>
+        <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
+          <span v-if="tunnelMode === 'proxy'">⚡ Proxy mode: safe for corporate networks, set <code>HTTPS_PROXY=socks5://127.0.0.1:7891</code></span>
+          <span v-else>⚠️ TUN mode: routes all traffic, requires administrator privileges</span>
+        </div>
+      </div>
+
       <div style="display: flex; gap: 10px;">
         <button class="btn-primary" @click="saveConfig">{{ t('config.save', 'Save') }}</button>
         <button class="btn-secondary" @click="testConnection" :disabled="testing">
@@ -228,6 +258,24 @@ onMounted(() => {
       </div>
     </div>
 
+    <!-- Process Routing (TUN mode only) -->
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="card-title">{{ t('config.process_routing', 'Process Routing') }} <span style="font-size: 11px; color: var(--text-muted); font-weight: normal;">(TUN mode only)</span></div>
+      <div style="margin-bottom: 8px; font-size: 12px; color: var(--text-muted);">
+        {{ t('config.process_routing_desc', 'List process names to route through tunnel (one per line). e.g. node.exe, claude.exe') }}
+      </div>
+      <textarea
+        v-model="proxyProcesses"
+        class="input-field"
+        style="height: 80px; resize: vertical; font-family: monospace; font-size: 12px;"
+        :placeholder="'node.exe\nclaude.exe\nCode.exe'"
+        :disabled="tunnelMode !== 'tun'"
+      />
+      <div v-if="tunnelMode !== 'tun'" style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+        ⚠️ {{ t('config.process_routing_tun_only', 'Switch to TUN mode to enable per-process routing') }}
+      </div>
+    </div>
+
     <!-- Config Generation -->
     <div class="card" style="margin-bottom: 16px;">
       <div class="card-title">{{ t('config.generate', 'Generate Config') }}</div>
@@ -235,7 +283,7 @@ onMounted(() => {
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px;">
         <label class="input-label" style="margin: 0; white-space: nowrap;">{{ t('config.format', 'Format') }}:</label>
         <select v-model="configFormat" class="input-field" style="flex: 1;">
-          <option value="singbox">sing-box (TUN mode)</option>
+          <option value="singbox">sing-box ({{ tunnelMode === 'tun' ? 'TUN mode' : 'Proxy mode' }})</option>
           <option value="clash">Clash (standalone)</option>
           <option value="merge">Clash Merge ({{ t('config.merge_desc', 'Merge into existing Clash Verge') }})</option>
         </select>

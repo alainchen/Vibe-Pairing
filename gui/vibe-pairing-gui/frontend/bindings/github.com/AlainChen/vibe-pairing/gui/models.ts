@@ -241,6 +241,7 @@ export class NodeConfig {
     "port": number;
     "password": string;
     "sni": string;
+    "mode": string;
 
     /** Creates a new NodeConfig instance. */
     constructor($$source: Partial<NodeConfig> = {}) {
@@ -255,6 +256,9 @@ export class NodeConfig {
         }
         if (!("sni" in $$source)) {
             this["sni"] = "";
+        }
+        if (!("mode" in $$source)) {
+            this["mode"] = "";
         }
 
         Object.assign(this, $$source);
