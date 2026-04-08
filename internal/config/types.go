@@ -47,11 +47,13 @@ type RoutingConfig struct {
 	ProxyProcesses []string `json:"proxy_processes,omitempty" yaml:"proxy_processes,omitempty"`
 	// Process names that should go direct (bypass proxy)
 	DirectProcesses []string `json:"direct_processes,omitempty" yaml:"direct_processes,omitempty"`
-	// Domains to proxy
+	// Domains to proxy (routed through the tunnel)
+	// If empty and TUN mode with DefaultAction=="direct", DefaultAIProxyDomains are used automatically.
 	ProxyDomains []string `json:"proxy_domains,omitempty" yaml:"proxy_domains,omitempty"`
-	// Domains to go direct
+	// Domains to go direct (bypass proxy)
 	DirectDomains []string `json:"direct_domains,omitempty" yaml:"direct_domains,omitempty"`
 	// Default action: "proxy" or "direct"
+	// Recommend "direct" in TUN mode so only ProxyDomains are tunneled.
 	DefaultAction string `json:"default_action" yaml:"default_action"`
 	// Block IPv6 to prevent leakage (strongly recommended)
 	BlockIPv6 bool `json:"block_ipv6" yaml:"block_ipv6"`
@@ -155,6 +157,26 @@ func DecodeVideLink(code string) (*VideLink, error) {
 	return &link, nil
 }
 
+// DefaultAIProxyDomains contains the minimal set of AI service domains that
+// cannot be accessed directly and must go through the tunnel.
+//
+// Rationale: Only Anthropic/Claude is commonly geo-blocked. Other services
+// (OpenAI, Google AI, Hugging Face etc.) are typically accessible via
+// local transparent proxies. Users can extend this list in the GUI editor.
+var DefaultAIProxyDomains = []string{
+	"anthropic.com",
+	"claude.ai",
+	// Uncomment to add more if blocked in your environment:
+	// "openai.com",
+	// "oai.azure.com",
+	// "generativelanguage.googleapis.com",
+	// "makersuite.google.com",
+	// "huggingface.co",
+	// "mistral.ai",
+	// "groq.com",
+	// "perplexity.ai",
+}
+
 // DefaultUserConfig returns a sane default UserConfig.
 func DefaultUserConfig() *UserConfig {
 	return &UserConfig{
@@ -165,8 +187,13 @@ func DefaultUserConfig() *UserConfig {
 			SNI:      "www.microsoft.com",
 		},
 		Routing: RoutingConfig{
-			DefaultAction: "proxy",
-			BlockIPv6:     true,
+		// DefaultAction: "direct" = Clash "Rule mode" — only ProxyDomains go through tunnel, everything else is direct.
+		// DefaultAction: "proxy"  = Clash "Global mode" — all traffic goes through tunnel.
+		// NOTE: "Direct mode" in Clash means NO proxy at all (tunnel disconnected). There is no such config here.
+		// ⚠️ NEVER revert to DefaultAction: "proxy" as the TUN default — if sing-box crashes, the whole machine loses internet.
+		DefaultAction: "direct",
+		ProxyDomains:  DefaultAIProxyDomains,
+		BlockIPv6:     true,
 		},
 		DNS: DNSConfig{
 			FakeIP:        true,

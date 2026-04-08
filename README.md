@@ -2,7 +2,8 @@
 
 English | [中文](README_ZH.md)
 
-> Secure nested proxy tunneling solution with built-in multi-dimensional security audit. Layer a private residential proxy (L2) on top of an existing transparent gateway (L1) with zero-leak protection.
+> **Built for Vibe Coding.** Route your AI IDE (Claude Code, Cursor, Windsurf) through a trusted friend's residential node — bypassing geo-blocks and corporate IP-based rate limits. Layer a private residential proxy (L2) on top of an existing transparent gateway (L1) with zero-leak protection.
+
 
 ## Overview
 
@@ -81,6 +82,7 @@ Result: [PASS] Ready
 | --- | --- |
 | `vibe generate` | Generate sing-box / Clash config |
 | `vibe probe` | Detect MTU and outbound IP |
+| `vibe probe ai` | Test AI service reachability (direct vs tunnel) |
 | `vibe check` | Pre-flight security audit (IP/DNS/WebRTC/TZ/IPv6) |
 | `vibe health` | Check remote node online status |
 | `vibe browser --country <CC>` | Launch anti-fingerprint browser (WebRTC disabled) |
@@ -146,6 +148,26 @@ vibe run --config my-config.yaml --mode proxy
 | Admin privileges | Required | Not required |
 | Corporate network safe | ⚠️ May disconnect | ✅ Safe |
 
+### AI IDE Quick Start (Claude Code / Cursor)
+
+```bash
+# 1. Start tunnel in proxy mode (no admin needed)
+vibe run --config my-config.yaml --mode proxy
+
+# 2. Set env in your terminal (or AI IDE settings)
+export HTTPS_PROXY=socks5://127.0.0.1:7891
+export HTTP_PROXY=socks5://127.0.0.1:7891
+
+# 3. Verify AI services are reachable through the tunnel
+vibe probe ai --both
+# Shows side-by-side Direct vs Via Tunnel for:
+#   Claude (Anthropic), ChatGPT (OpenAI), Gemini, Cursor AI, GitHub Copilot
+
+# 4. Launch Claude Code (it will auto-use HTTPS_PROXY)
+claude
+```
+
+> **Why only Anthropic/Claude by default?** In most environments, OpenAI/Gemini/Cursor are directly accessible — only Anthropic is geo-blocked in certain regions. The default `proxy_domains` list contains only `anthropic.com` + `claude.ai`. Add more in the GUI Config page or `example.yaml` as needed.
 
 ## Tech Stack
 

@@ -81,6 +81,24 @@ TODO.md            Tracks what's done and what's pending
 - `buildDNS(cfg, mode)` — disables fake-IP when `mode == "proxy"`
 - `buildMixedInbound(cfg)` — SOCKS5/HTTP inbound for proxy mode
 - `buildInbounds(cfg)` — TUN inbound for TUN mode
+- `buildRoute(cfg, mode)` — route rules; `DefaultAction: "direct"` sets `final: direct-out` (direct-first routing)
+
+### TUN Direct-First Routing (v0.6.9+)
+
+TUN mode now uses **direct-first routing**: `DefaultAction: "direct"` means all traffic goes direct except explicitly listed `ProxyDomains`.
+
+- `DefaultAIProxyDomains` = `["anthropic.com", "claude.ai"]` (only geo-blocked services)
+- Users add more domains in GUI (Config page → Proxy Domains editor)
+- **Never revert to `DefaultAction: "proxy"` as TUN default** — it routes 100% of traffic through the tunnel, and if sing-box crashes with `strict_route: true`, the entire machine loses internet
+- Test guard: `TestDefaultUserConfig_DirectFirst` ensures `DefaultAction == "direct"`
+
+### Claude Code / Claude Desktop OAuth Domains
+
+For Claude Code and Claude Desktop to work through the tunnel, these domains must be in `ProxyDomains`:
+- `anthropic.com` — API + auth redirect (covered by default)
+- `claude.ai` — OAuth login page (covered by default)
+- `auth0.com` — OAuth provider (may be needed; typically bypassed by system auth cache)
+- `statsig.anthropic.com` — feature flags (subdomain of anthropic.com, covered)
 
 ### GUI IPC (Wails)
 
@@ -97,7 +115,7 @@ TODO.md            Tracks what's done and what's pending
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Kill Switch | ❌ Unimplemented | Returns `disabled` state, no real firewall rules |
-| GUI mode selector | ❌ No UI | Backend supports TUN/proxy, no dropdown in Config.vue |
+| TUN safe-restart | ❌ Unimplemented | If sing-box crashes in TUN mode with `strict_route: true`, routing table may stall and cause full machine internet loss until reboot or manual `netsh interface delete` |
 | Proxy DNS privacy | ⚠️ Leaks to ISP | By design (fake-IP disabled in proxy); future: SOCKS5 remote DNS |
 | Anti-fingerprint browser | ⚠️ Basic | Only Chrome flags, not deep fingerprint resistance |
 | `vibe fix-tz` | ⚠️ Side effect | Modifies system timezone; consider `TZ` env injection instead |
@@ -113,7 +131,7 @@ go build -o vibe.exe ./cmd/vibe        # Build CLI
 ```
 
 Key test files:
-- `internal/config/generator_test.go` — sing-box JSON correctness (56+ tests)
+- `internal/config/generator_test.go` — sing-box JSON correctness (70+ tests including TUN direct-first routing)
 - `internal/config/clash_test.go` — Clash YAML generation
 - `internal/config/types_test.go` — VideLink encode/decode
 

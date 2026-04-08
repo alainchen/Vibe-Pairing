@@ -1,13 +1,18 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"sync"
 	"syscall"
+	"time"
 
 	"github.com/AlainChen/vibe-pairing/internal/config"
 	"github.com/AlainChen/vibe-pairing/internal/probe"
@@ -15,6 +20,7 @@ import (
 	"github.com/AlainChen/vibe-pairing/internal/security"
 	vibeServer "github.com/AlainChen/vibe-pairing/internal/server"
 
+	"golang.org/x/net/proxy"
 	"gopkg.in/yaml.v3"
 )
 
@@ -30,7 +36,11 @@ func main() {
 	case "generate":
 		cmdGenerate()
 	case "probe":
-		cmdProbe()
+		if len(os.Args) > 2 && os.Args[2] == "ai" {
+			cmdProbeAI()
+		} else {
+			cmdProbe()
+		}
 	case "link":
 		cmdLink()
 	case "check":
@@ -94,6 +104,9 @@ Examples:
   vibe generate -c config.yaml -o singbox.json
   vibe probe
   vibe probe --target 8.8.8.8
+  vibe probe ai                          # test AI services directly
+  vibe probe ai --via-tunnel             # test AI services through SOCKS5 :7891
+  vibe probe ai --via-tunnel --proxy 127.0.0.1:7891
   vibe link encode --server 1.2.3.4 --port 443 --password secret
   vibe link decode vibe://...`)
 }
@@ -207,6 +220,192 @@ func cmdProbe() {
 	}
 }
 
+// cmdProbeAI tests AI service domains directly and/or via the SOCKS5 tunnel.
+//
+// Usage:
+//
+//	vibe probe ai                    # direct connectivity test only
+//	vibe probe ai --via-tunnel       # via SOCKS5 127.0.0.1:7891 only
+//	vibe probe ai --both             # side-by-side: direct vs tunnel (recommended)
+//	vibe probe ai --proxy host:port  # custom SOCKS5 address (implies --via-tunnel)
+//
+// Safety: HTTPS GET only — no auth, no API keys. Cannot trigger rate limits or bans.
+func cmdProbeAI() {
+	viaTunnel := false
+	bothModes := false
+	proxyAddr := "127.0.0.1:7891"
+
+	args := os.Args[3:] // skip "vibe probe ai"
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--via-tunnel", "-t":
+			viaTunnel = true
+		case "--both", "-b":
+			bothModes = true
+		case "--proxy":
+			if i+1 < len(args) {
+				proxyAddr = args[i+1]
+				viaTunnel = true
+				i++
+			}
+		}
+	}
+
+	type aiTarget struct{ Domain, Label string }
+	targets := []aiTarget{
+		{"anthropic.com", "Claude (Anthropic)"},
+		{"claude.ai", "Claude.ai (OAuth login)"},
+		{"openai.com", "ChatGPT (OpenAI)"},
+		{"generativelanguage.googleapis.com", "Gemini (Google)"},
+		{"cursor.sh", "Cursor AI"},
+		{"api.github.com", "GitHub Copilot"},
+	}
+
+	type result struct {
+		ok      bool
+		latency time.Duration
+		errMsg  string
+	}
+
+	runTest := func(useTunnel bool) []result {
+		var dialFn func(network, addr string) (net.Conn, error)
+		if useTunnel {
+			d, err := proxy.SOCKS5("tcp", proxyAddr, nil, proxy.Direct)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "[FAIL] Cannot create SOCKS5 dialer: %v\n", err)
+				os.Exit(1)
+			}
+			dialFn = d.Dial
+		}
+		client := &http.Client{
+			Transport: &http.Transport{
+				Dial:            dialFn,
+				TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
+			},
+			Timeout: 8 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+		results := make([]result, len(targets))
+		var wg sync.WaitGroup
+		for i, t := range targets {
+			wg.Add(1)
+			go func(idx int, tgt aiTarget) {
+				defer wg.Done()
+				start := time.Now()
+				resp, err := client.Get("https://" + tgt.Domain)
+				lat := time.Since(start)
+				if err != nil {
+					results[idx] = result{ok: false, latency: lat, errMsg: err.Error()}
+					return
+				}
+				resp.Body.Close()
+				results[idx] = result{ok: true, latency: lat}
+			}(i, t)
+		}
+		wg.Wait()
+		return results
+	}
+
+	if bothModes {
+		// Side-by-side: run both concurrently
+		fmt.Printf("Vibe-Pairing — AI Services Reachability Test (Direct vs Tunnel)\n")
+		fmt.Printf("Proxy: SOCKS5 %s\n", proxyAddr)
+		fmt.Println("══════════════════════════════════════════════════════════════════")
+		fmt.Printf("  %-38s  %-14s  %-14s  %s\n", "Service", "Direct", "Via Tunnel", "Status")
+		fmt.Println("  ──────────────────────────────────────────────────────────────")
+
+		var directResults, tunnelResults []result
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); directResults = runTest(false) }()
+		go func() { defer wg.Done(); tunnelResults = runTest(true) }()
+		wg.Wait()
+
+		tunnelHelps := 0
+		for i, tgt := range targets {
+			d, t := directResults[i], tunnelResults[i]
+			directStr := "timeout"
+			if d.ok {
+				directStr = fmt.Sprintf("%dms", d.latency.Milliseconds())
+			}
+			tunnelStr := "timeout"
+			if t.ok {
+				tunnelStr = fmt.Sprintf("%dms", t.latency.Milliseconds())
+			}
+			status := "✓ direct"
+			if !d.ok && t.ok {
+				status = "⚡ tunnel only"
+				tunnelHelps++
+			} else if !d.ok && !t.ok {
+				status = "✗ blocked"
+			} else if d.ok && t.ok {
+				status = "✓ both"
+			}
+			fmt.Printf("  %-38s  %-14s  %-14s  %s\n", tgt.Label, directStr, tunnelStr, status)
+		}
+		fmt.Println("══════════════════════════════════════════════════════════════════")
+		if tunnelHelps > 0 {
+			fmt.Printf("[OK] Tunnel unblocks %d service(s) that are geo-restricted direct.\n", tunnelHelps)
+		} else {
+			fmt.Println("[OK] All services reachable directly. Tunnel adds privacy but isn't required here.")
+		}
+		return
+	}
+
+	// Single-mode test
+	mode := "Direct (no proxy)"
+	if viaTunnel {
+		mode = fmt.Sprintf("Via SOCKS5 %s", proxyAddr)
+	}
+	fmt.Printf("Vibe-Pairing — AI Services Reachability Test\nMode : %s\n", mode)
+	fmt.Println("══════════════════════════════════════════════════════")
+
+	results := runTest(viaTunnel)
+	allOK := true
+	for i, r := range results {
+		if r.ok {
+			fmt.Printf("  [OK]  %-40s %s %dms\n", targets[i].Label, aiLatencyBar(r.latency), r.latency.Milliseconds())
+		} else {
+			allOK = false
+			fmt.Printf("  [--]  %-40s timeout / unreachable\n", targets[i].Label)
+			if viaTunnel && len(r.errMsg) > 0 {
+				short := r.errMsg
+				if len(short) > 60 {
+					short = short[:60] + "..."
+				}
+				fmt.Printf("         hint: %s\n", short)
+			}
+		}
+	}
+	fmt.Println("══════════════════════════════════════════════════════")
+	switch {
+	case allOK && viaTunnel:
+		fmt.Println("[OK] All AI services reachable through tunnel.")
+	case allOK:
+		fmt.Println("[OK] All directly reachable. Try --both after starting tunnel for comparison.")
+	case viaTunnel:
+		fmt.Println("[!!] Some failed. Is tunnel running?  →  vibe run --mode proxy")
+	default:
+		fmt.Println("[!!] Some blocked directly. Run 'vibe run --mode proxy' then retry with --via-tunnel")
+	}
+}
+
+func aiLatencyBar(d time.Duration) string {
+	blocks := int(d.Milliseconds()) / 100
+	if blocks > 10 {
+		blocks = 10
+	}
+	bar := ""
+	for i := 0; i < blocks; i++ {
+		bar += "█"
+	}
+	for i := blocks; i < 10; i++ {
+		bar += "░"
+	}
+	return bar
+}
 
 func cmdLink() {
 	if len(os.Args) < 3 {

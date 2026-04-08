@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -240,6 +241,8 @@ type NodeConfig struct {
 	SNI      string `json:"sni"`
 	// Mode: "proxy" (default, SOCKS5+HTTP, no admin needed) or "tun" (system-wide, requires admin)
 	Mode string `json:"mode"`
+	// ProxyDomains: domains routed through the tunnel (TUN mode, default action = direct)
+	ProxyDomains []string `json:"proxy_domains,omitempty"`
 }
 
 // SaveConfig persists the server config to disk.
@@ -255,6 +258,15 @@ func (a *App) SaveConfig(node NodeConfig) string {
 		userCfg.TUN.Mode = node.Mode
 	} else {
 		userCfg.TUN.Mode = "proxy" // default to proxy for safety
+	}
+	if len(node.ProxyDomains) > 0 {
+		userCfg.Routing.ProxyDomains = node.ProxyDomains
+	}
+	// In proxy mode, default action doesn't matter much; in TUN mode keep direct so only ProxyDomains are tunneled
+	if node.Mode == "tun" {
+		userCfg.Routing.DefaultAction = "direct"
+	} else {
+		userCfg.Routing.DefaultAction = "proxy"
 	}
 
 	data, err := yaml.Marshal(userCfg)
@@ -294,11 +306,12 @@ func (a *App) LoadConfig() NodeConfig {
 	}
 
 	return NodeConfig{
-		Server:   userCfg.PrivateNode.Server,
-		Port:     userCfg.PrivateNode.Port,
-		Password: userCfg.PrivateNode.Password,
-		SNI:      userCfg.PrivateNode.SNI,
-		Mode:     mode,
+		Server:       userCfg.PrivateNode.Server,
+		Port:         userCfg.PrivateNode.Port,
+		Password:     userCfg.PrivateNode.Password,
+		SNI:          userCfg.PrivateNode.SNI,
+		Mode:         mode,
+		ProxyDomains: userCfg.Routing.ProxyDomains,
 	}
 }
 
@@ -786,6 +799,7 @@ func (a *App) TestEndpoint(url string) DiagnosticResult {
 	}
 }
 
+
 func statusIf(ok bool) string {
 	if ok {
 		return "ok"
@@ -799,4 +813,66 @@ func boolYesNo(v bool) string {
 	}
 	return "no"
 }
+
+// DomainTestResult is the result of a single domain connectivity test.
+type DomainTestResult struct {
+	Domain  string `json:"domain"`
+	Status  string `json:"status"`  // "ok", "fail"
+	Latency int64  `json:"latency"` // ms, -1 if failed
+}
+
+// TestDomains concurrently tests HTTP(S) latency for a list of domains.
+// When useTunnel=true, requests are routed through SOCKS5 proxy on :7891 (proxy mode).
+// Used for the Clash Verge-style connectivity test panel.
+func (a *App) TestDomains(domains []string, useTunnel bool) []DomainTestResult {
+	type indexedResult struct {
+		idx int
+		r   DomainTestResult
+	}
+	results := make([]DomainTestResult, len(domains))
+	ch := make(chan indexedResult, len(domains))
+
+	// Build HTTP client — optionally via SOCKS5 tunnel
+	makeClient := func() *http.Client {
+		if useTunnel {
+			proxyURL, err := url.Parse("socks5://127.0.0.1:7891")
+			if err == nil {
+				return &http.Client{
+					Timeout:   8 * time.Second,
+					Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)},
+				}
+			}
+		}
+		return &http.Client{Timeout: 6 * time.Second}
+	}
+
+	for i, d := range domains {
+		go func(idx int, domain string) {
+			client := makeClient()
+			target := "https://" + domain
+			start := time.Now()
+			resp, err := client.Get(target)
+			latency := time.Since(start).Milliseconds()
+			if err != nil {
+				ch <- indexedResult{idx, DomainTestResult{Domain: domain, Status: "fail", Latency: -1}}
+				return
+			}
+			resp.Body.Close()
+			ch <- indexedResult{idx, DomainTestResult{Domain: domain, Status: "ok", Latency: latency}}
+		}(i, d)
+	}
+
+	for range domains {
+		ir := <-ch
+		results[ir.idx] = ir.r
+	}
+	return results
+}
+
+// GetDefaultProxyDomains returns the built-in AI service domain list.
+// Frontend uses this to populate the proxy domains editor.
+func (a *App) GetDefaultProxyDomains() []string {
+	return config.DefaultAIProxyDomains
+}
+
 

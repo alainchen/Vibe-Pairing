@@ -8,6 +8,20 @@
 ## 🎯 Current Phase (v0.6.x): Stabilization
 *Focus: Locking down GUI stability, squashing critical bugs, establishing bulletproof CI/CD pipelines.*
 
+### Completed in v0.6.9
+- [x] **Dashboard status sync**: Optimistic `connected = true` on StartTunnel success; no longer waits for slow `DetectOutbound()` probe
+- [x] **TUN direct-first routing**: `DefaultAction` changed from `"proxy"` to `"direct"` — TUN mode no longer routes 100% of traffic through tunnel (was killing Antigravity/Claude Code on failure)
+- [x] **`DefaultAIProxyDomains` preset**: Built-in AI service domain list (Anthropic, OpenAI, Google AI, HuggingFace, Mistral, Groq, Perplexity) auto-populated in new configs
+- [x] **GUI Proxy Domains editor**: Config page textarea for editing which domains go through tunnel, with Reset-to-defaults button and persistent save
+- [x] **TUN mode warning banner**: Red warning banner in Config page when TUN selected, naming affected tools
+- [x] **Domain connectivity test** (Clash Verge-style): Concurrent latency test panel for 10 common domains with color-coded bars
+- [x] **`example.yaml` overhaul**: Replaced placeholder domains (Telegram/Discord) with real AI service domains, `default_action: direct`
+- [x] **GUI Connection Mode selector**: TUN/Proxy toggle buttons added to Config.vue (this was previously listed as pending)
+- [x] **4 new tests**: `TestDefaultUserConfig_DirectFirst`, `TestGenerateJSON_TUN_DirectFirst`, `TestDefaultAIProxyDomains`, `TestGenerateJSON_TUN_ProxyDomainsRule`
+- [x] **`vibe probe ai`** command: CLI tests AI service reachability (Claude, ChatGPT, Gemini, Cursor, Copilot) — direct or via tunnel (`--via-tunnel`, `--both` for side-by-side comparison)
+- [x] **Connectivity test panel** (GUI): Split AI Services / General sections with Direct ↔ Via Tunnel toggle; all strings i18n'd (en/zh/ja)
+- [x] **Clash-correct routing mode labels**: GUI labels `default_action: direct` as "Rule mode" (not "Direct"), `default_action: proxy` as "Global mode" — matching Clash/Mihomo user expectations
+
 ### Completed in v0.6.8
 - [x] **Config.vue TS2345**: Fixed missing `mode` field in `NodeConfig` literal objects (broke all GUI CI builds)
 - [x] **Fake-IP in proxy mode**: Disabled fake-IP DNS when mode=proxy (prevented Hysteria2 timeout)
@@ -24,11 +38,11 @@
 - [ ] 🌐 Verify Hysteria2 password on server (`~/.vibe-pairing/server/config.yaml`) — ask friend to check
 - [ ] 🏠 E2E connection test from home network (company network blocks UDP 443)
 - [ ] **Kill Switch**: Completely unimplemented — returns `disabled` state. Needs real `netsh`/`iptables`/`pf` integration
-- [ ] **GUI Connection Mode selector**: Backend supports TUN/proxy toggle, no UI dropdown in Config.vue yet
 - [ ] **Proxy DNS privacy**: fake-IP disabled in proxy mode (by design); future: route DNS via SOCKS5 remote resolve to prevent ISP seeing domain queries
 - [ ] **Anti-fingerprint browser**: `vibe browser` only sets Chrome launch flags — not deep fingerprint resistance (no canvas/WebGL spoofing)
 - [ ] **`vibe fix-tz`**: Modifies system timezone (side effect risk); consider switching to `TZ` env var injection instead
 - [ ] Debug Page: Investigate Ping/DNS diagnostic hanging issues
+- [ ] **TUN safe-restart**: If sing-box crashes in TUN mode, auto-restore routing table before `strict_route` leaves machine with no internet
 
 ---
 
@@ -44,6 +58,13 @@
 - [ ] sing-box `process_name` direct routing via eBPF or Windows hooks.
 - [ ] Setup Claude Code specific bypass env (`DISABLE_TELEMETRY=1`).
 - [ ] OAuth domain routing verification (ensure platform.claude.com runs smoothly through L2).
+
+### 🤖 AI-Native Features (Vibe Coding Focus)
+- [ ] **`vibe probe ai --watch`**: Continuous polling mode — auto-alerts if an AI service drops through the tunnel
+- [ ] **GUI Dashboard AI status**: Show live ✅/❌ status for Claude/Cursor/ChatGPT next to tunnel status card
+- [ ] **Per-AI-service routing notes** in GUI: explain why each domain needs tunneling (geo-block, rate-limit, etc.)
+- [ ] **Claude Code integration guide**: Docs explaining `HTTPS_PROXY` + `claudeai` auth flow for corporate users
+- [ ] **AI provider domain auto-update**: Check for new Anthropic/OpenAI subdomains and prompt user to add to proxy list
 
 ---
 

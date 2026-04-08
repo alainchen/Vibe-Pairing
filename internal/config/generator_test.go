@@ -465,3 +465,189 @@ func TestGenerateJSON_TUNMode_FakeIPEnabled(t *testing.T) {
 		}
 	})
 }
+
+// TestDefaultUserConfig_DirectFirst verifies the new safe default:
+// TUN mode must NOT route all traffic through proxy by default.
+// DefaultAction must be "direct" so only ProxyDomains go through the tunnel.
+func TestDefaultUserConfig_DirectFirst(t *testing.T) {
+	cfg := DefaultUserConfig()
+
+	t.Run("default_action_is_direct", func(t *testing.T) {
+		if cfg.Routing.DefaultAction != "direct" {
+			t.Errorf("DefaultAction must be 'direct' to prevent TUN from killing tools like Antigravity; got: %q", cfg.Routing.DefaultAction)
+		}
+	})
+
+	t.Run("has_ai_proxy_domains", func(t *testing.T) {
+		if len(cfg.Routing.ProxyDomains) == 0 {
+			t.Error("DefaultUserConfig must include AI service proxy domains; got empty list")
+		}
+	})
+
+	t.Run("includes_anthropic", func(t *testing.T) {
+		found := false
+		for _, d := range cfg.Routing.ProxyDomains {
+			if d == "anthropic.com" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Error("DefaultUserConfig proxy domains must include 'anthropic.com'")
+		}
+	})
+
+	t.Run("includes_claude_ai", func(t *testing.T) {
+		found := false
+		for _, d := range cfg.Routing.ProxyDomains {
+			if d == "claude.ai" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Error("DefaultUserConfig proxy domains must include 'claude.ai'")
+		}
+	})
+}
+
+// TestGenerateJSON_TUN_DirectFirst validates TUN mode with direct-first routing.
+// This is the key design: most traffic goes direct, only AI domains go through tunnel.
+func TestGenerateJSON_TUN_DirectFirst(t *testing.T) {
+	cfg := DefaultUserConfig()
+	cfg.PrivateNode = VideLink{
+		Server:   "119.230.1.1",
+		Port:     443,
+		Password: "test",
+		Protocol: "hysteria2",
+		SNI:      "www.microsoft.com",
+		Insecure: true,
+	}
+	cfg.TUN.Mode = "tun"
+	// DefaultAction = "direct" is already set by DefaultUserConfig
+
+	jsonBytes, err := GenerateJSON(cfg)
+	if err != nil {
+		t.Fatalf("GenerateJSON failed: %v", err)
+	}
+
+	var parsed SingboxConfig
+	if err := json.Unmarshal(jsonBytes, &parsed); err != nil {
+		t.Fatalf("Output is not valid JSON: %v", err)
+	}
+
+	t.Run("route_final_is_direct_out", func(t *testing.T) {
+		if parsed.Route.Final != "direct-out" {
+			t.Errorf("TUN direct-first: route.final must be 'direct-out', got: %q — all unlisted traffic should go direct, not through proxy", parsed.Route.Final)
+		}
+	})
+
+	t.Run("ai_domains_have_proxy_rule", func(t *testing.T) {
+		jsonStr := string(jsonBytes)
+		// The ProxyDomains should generate a domain_suffix rule pointing to vibe-private
+		if !strings.Contains(jsonStr, "anthropic.com") {
+			t.Error("AI domains (e.g. anthropic.com) should appear in route rules as proxy targets")
+		}
+		if !strings.Contains(jsonStr, "vibe-private") {
+			t.Error("route rules must reference 'vibe-private' outbound for AI domains")
+		}
+	})
+
+	t.Run("has_tun_inbound", func(t *testing.T) {
+		jsonStr := string(jsonBytes)
+		if !strings.Contains(jsonStr, `"type": "tun"`) {
+			t.Error("TUN mode should use 'tun' inbound")
+		}
+	})
+}
+
+// TestDefaultAIProxyDomains validates the built-in AI domain list.
+// Only Anthropic/Claude is required — other services are opt-in (accessible via transparent proxy).
+func TestDefaultAIProxyDomains(t *testing.T) {
+	required := map[string]string{
+		"anthropic.com": "Claude/Anthropic API — commonly geo-blocked in China",
+		"claude.ai":     "Claude web interface",
+	}
+
+	domainSet := make(map[string]bool)
+	for _, d := range DefaultAIProxyDomains {
+		domainSet[d] = true
+	}
+
+	for domain, desc := range required {
+		t.Run("has_"+strings.ReplaceAll(domain, ".", "_"), func(t *testing.T) {
+			if !domainSet[domain] {
+				t.Errorf("DefaultAIProxyDomains must include %q (%s)", domain, desc)
+			}
+		})
+	}
+
+	t.Run("not_empty", func(t *testing.T) {
+		if len(DefaultAIProxyDomains) == 0 {
+			t.Error("DefaultAIProxyDomains must not be empty")
+		}
+	})
+}
+
+// TestGenerateJSON_TUN_ProxyDomainsRule verifies that ProxyDomains generate
+// a domain_suffix route rule pointing to vibe-private outbound.
+func TestGenerateJSON_TUN_ProxyDomainsRule(t *testing.T) {
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "1.2.3.4",
+			Port:     443,
+			Password: "test",
+			Protocol: "hysteria2",
+		},
+		Routing: RoutingConfig{
+			DefaultAction: "direct",
+			ProxyDomains:  []string{"anthropic.com", "openai.com"},
+		},
+		TUN: TUNConfig{Mode: "tun"},
+	}
+
+	jsonBytes, err := GenerateJSON(cfg)
+	if err != nil {
+		t.Fatalf("GenerateJSON failed: %v", err)
+	}
+
+	jsonStr := string(jsonBytes)
+
+	t.Run("domain_suffix_rule_present", func(t *testing.T) {
+		if !strings.Contains(jsonStr, "domain_suffix") {
+			t.Error("ProxyDomains should generate a 'domain_suffix' route rule")
+		}
+	})
+
+	t.Run("anthropic_in_rule", func(t *testing.T) {
+		if !strings.Contains(jsonStr, "anthropic.com") {
+			t.Error("anthropic.com should appear in route rules")
+		}
+	})
+
+	t.Run("openai_in_rule", func(t *testing.T) {
+		if !strings.Contains(jsonStr, "openai.com") {
+			t.Error("openai.com should appear in route rules")
+		}
+	})
+
+	t.Run("rule_outbound_is_vibe_private", func(t *testing.T) {
+		// Parse route rules and verify the domain_suffix rule uses vibe-private
+		var parsed SingboxConfig
+		json.Unmarshal(jsonBytes, &parsed)
+		found := false
+		for _, rule := range parsed.Route.Rules {
+			ruleMap, ok := rule.(map[string]interface{})
+			if !ok { continue }
+			if _, hasDomain := ruleMap["domain_suffix"]; hasDomain {
+				if outbound, _ := ruleMap["outbound"].(string); outbound == "vibe-private" {
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			t.Error("ProxyDomains route rule must have outbound 'vibe-private'")
+		}
+	})
+}

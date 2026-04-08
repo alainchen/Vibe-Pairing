@@ -2,7 +2,8 @@
 
 [English](README.md) | 中文
 
-> 安全的嵌套代理隧道方案，内置多维度安全审计。在现有透明网关 (L1) 上叠加私有住宅 IP 节点 (L2)，实现零泄漏保护。
+> **专为 Vibe Coding 打造。** 将你的 AI IDE（Claude Code、Cursor、Windsurf）的流量通过朋友的住宅节点路由，绕过地区封锁和企业级 IP 限速。在现有透明网关 (L1) 上叠加私有住宅 IP 节点 (L2)，实现零泄漏保护。
+
 
 ## 概述
 
@@ -56,6 +57,7 @@ graph LR
 | --- | --- |
 | `vibe generate` | 生成 sing-box / Clash 配置 |
 | `vibe probe` | 检测 MTU 和出口 IP |
+| `vibe probe ai` | 测试 AI 服务连通性（直连 vs 隧道对比）|
 | `vibe check` | 预检安全审计 (IP/DNS/WebRTC/时区/IPv6) |
 | `vibe health` | 检查远端节点在线状态 |
 | `vibe browser` | 启动反指纹浏览器 (禁用 WebRTC) |
@@ -65,6 +67,7 @@ graph LR
 | `vibe api` | JSON-RPC 服务 (无头模式 / MCP 集成) |
 | `vibe server deploy` | 部署 Hysteria2 服务端 (Docker / 原生) |
 | `vibe link` | 加密分享码 (AES-GCM) |
+
 
 ### 安全审计 (`vibe check`)
 
@@ -136,6 +139,28 @@ vibe run --config my-config.yaml --mode proxy
 | IPv6 防泄漏 | ✅ 路由层拦截 | ❌ 系统 IPv6 绕过代理 |
 | 是否需要管理员 | 是 | 否 |
 | 公司网络安全 | ⚠️ 可能断网 | ✅ 安全 |
+
+### AI IDE 快速接入（Claude Code / Cursor）
+
+```bash
+# 1. 以代理模式启动隧道（无需管理员权限）
+vibe run --config my-config.yaml --mode proxy
+
+# 2. 在终端或 AI IDE 中设置环境变量
+export HTTPS_PROXY=socks5://127.0.0.1:7891
+export HTTP_PROXY=socks5://127.0.0.1:7891
+
+# 3. 验证 AI 服务是否可通过隧道访问
+vibe probe ai --both
+# 输出直连 vs 隧道的对比表格，包含：
+#   Claude (Anthropic)、ChatGPT (OpenAI)、Gemini、Cursor AI、GitHub Copilot
+
+# 4. 启动 Claude Code（自动使用 HTTPS_PROXY）
+claude
+```
+
+> **为什么默认只代理 Anthropic/Claude？** 大多数环境中 OpenAI/Gemini/Cursor 可以直连，只有 Anthropic 在部分地区被封锁。默认 `proxy_domains` 仅包含 `anthropic.com` + `claude.ai`。如需代理其他服务，在 GUI 配置页或 `example.yaml` 中自行添加。
+
 
 ## 技术栈
 

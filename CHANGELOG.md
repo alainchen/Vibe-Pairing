@@ -6,11 +6,69 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### TODO
+
 - Kill Switch: currently unimplemented (returns `disabled` state) — needs `netsh`/`iptables`/`pf` integration
-- GUI Connection Mode selector: backend supports TUN/proxy toggle but no UI dropdown yet
 - Proxy mode DNS privacy: fake-IP disabled in proxy mode (by design); future work to route DNS via SOCKS5 remote resolve
 - `vibe fix-tz`: modifies system timezone (side effect); consider switching to `TZ` env var injection
 - Anti-fingerprint browser: currently only sets Chrome flags, not a deep fingerprint-resistant browser
+
+---
+
+## [0.7.0] - 2026-04-08
+
+### Added
+
+- **`vibe probe ai`** — new subcommand: concurrent HTTPS reachability test across 6 AI services (Claude, ChatGPT, Gemini, Cursor AI, GitHub Copilot). Three modes:
+  - `vibe probe ai` — direct test (no proxy)
+  - `vibe probe ai --via-tunnel` — test via SOCKS5 `:7891`
+  - `vibe probe ai --both` — side-by-side table comparing direct vs tunnel, with `⚡ tunnel only` status markers
+- **GUI Connectivity Test Panel** — Config page test panel split into two labelled sections: **🤖 AI SERVICES** (Claude, ChatGPT, Gemini, Cursor, Copilot) and **GENERAL** (Google, GitHub, Cloudflare, YouTube, X). Highlights which AI services are geo-blocked and which need tunneling.
+- **Direct ↔ Via Tunnel toggle** — test panel toggle lets users compare connectivity before/after starting the tunnel proxy.
+- **Clash-correct routing mode labels** — GUI now uses Clash/Mihomo standard terminology:
+  - `default_action: direct` + proxy_domains = **Rule mode** (only listed domains go through tunnel)
+  - `default_action: proxy` = **Global mode** (all traffic goes through tunnel)
+  - TUN warning banner updated to explain this distinction clearly.
+
+### Changed
+
+- `TestDomains` backend API now accepts `useTunnel bool` parameter — routes requests via SOCKS5 `:7891` when true
+- TUN mode warning banner text rewritten to clarify Global vs Rule mode distinction
+- Proxy Domains card subtitle changed from `"TUN mode · direct-first routing"` → `"Rule mode · TUN"` (Clash-aligned)
+- `README.md` tagline updated: **"Built for Vibe Coding"** — highlights Claude Code / Cursor use case
+- `README.md` Quick Start: new **AI IDE Quick Start** section with `vibe probe ai --both` workflow
+- `TODO.md` v0.7 roadmap: new **🤖 AI-Native Features** section (probe ai --watch, Dashboard AI status, per-service routing notes)
+
+### i18n
+
+- Added keys to en/zh/ja: `rule_mode`, `tunnel_mode_label`, `ai_services`, `general_sites`, `test_direct`, `test_via_tunnel`, `test_tunneled`, `test_timeout`, `test_click_to_start`, `test_running`, `test_run`, `test_testing_direct`, `test_testing_tunnel`, `connectivity_test`, `proxy_domains_title`, `proxy_domains_hint`, `proxy_domains_reset`, `tun_mode_warning`
+
+---
+
+## [0.6.9] - 2026-04-08
+
+### Fixed
+- **Dashboard status not syncing**: `connected` state in header was not updated after `StartTunnel` if `probe.DetectOutbound()` was slow/failed. Now uses optimistic update: `connected.value = true` immediately on success, then syncs IP details in background
+- **TUN mode kills all system connectivity**: `DefaultUserConfig()` had `DefaultAction: "proxy"` which caused TUN to route 100% of traffic through the tunnel. If sing-box failed or crashed with `strict_route: true`, the entire machine lost network (including AI IDEs like Antigravity). Fixed to `DefaultAction: "direct"` — only explicitly listed AI domains go through the tunnel
+- **`example.yaml` placeholder domains**: Config file had Telegram/Discord/WeChat as example domains with `default_action: proxy`. Updated to real AI service domains with `default_action: direct` and explanatory comments
+
+### Added
+- **`DefaultAIProxyDomains` preset**: Built-in list of AI service domains (anthropic.com, openai.com, generativelanguage.googleapis.com, huggingface.co, mistral.ai, groq.com, perplexity.ai, etc.) that are routed through the tunnel in TUN direct-first mode
+- **GUI Proxy Domains editor**: Config page now shows an editable textarea of domains routed through the tunnel, with a "Reset to AI defaults" button and save/load from `~/.vibe-pairing/config.yaml`
+- **TUN mode red warning banner**: Config page shows a prominent warning when TUN is selected, explicitly naming tools that will be affected (Antigravity, Claude Code, Cursor etc.) and linking to the Direct Processes workaround
+- **Domain connectivity test panel** (Clash Verge-style): Config page has a concurrent latency test for 10 common domains (Google, GitHub, YouTube, Anthropic, OpenAI, Cloudflare etc.) with color-coded latency bars (green < 300ms, yellow < 1s, red > 1s)
+- **`TestDomains([]string)`**: Backend method for concurrent HTTP latency testing
+- **`GetDefaultProxyDomains()`**: Backend method returning the canonical AI domain list for frontend population
+- **`NodeConfig.ProxyDomains`**: `SaveConfig`/`LoadConfig` now persist the proxy domain list
+
+### Changed
+- `SaveConfig` sets `DefaultAction: "direct"` when mode is TUN, `"proxy"` when mode is Proxy
+- `example.yaml` rewritten: `default_action: direct`, AI service domains as proxy targets, TUN mode documented with safety notes
+
+### Tests
+- `TestDefaultUserConfig_DirectFirst`: Verifies `DefaultAction == "direct"` and `ProxyDomains` is populated
+- `TestGenerateJSON_TUN_DirectFirst`: Verifies `route.final == "direct-out"` with AI domain proxy rules present
+- `TestDefaultAIProxyDomains`: Verifies key AI providers (Anthropic, OpenAI, Google AI, HuggingFace) are in the built-in list
+- `TestGenerateJSON_TUN_ProxyDomainsRule`: Verifies ProxyDomains generate a `domain_suffix` route rule pointing to `vibe-private`
 
 ---
 

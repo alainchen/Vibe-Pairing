@@ -1,49 +1,58 @@
 # vibe-pairing: Example Configuration
 # This file defines all parameters for the nested proxy setup.
+# Used by: vibe run --config configs/example.yaml
 
 # Private Node (L2 Layer - Remote residential proxy server)
 private_node:
-  server: "203.0.113.50"        # Remote server IP address
+  server: "203.0.113.50"        # Remote server IP address (replace with your friend's node)
   port: 443                      # Server port
   password: "your-secret-pw"     # Authentication password
   protocol: "hysteria2"          # Protocol (hysteria2 / tuic)
-  sni: "www.microsoft.com"       # SNI masquerade domain (traffic looks like Microsoft)
+  sni: "www.microsoft.com"       # SNI masquerade domain
   insecure: true                 # Allow self-signed certificates
-  # port_hopping: "20000-40000"  # Port hopping range (optional, bypass long-connection audits)
+  # port_hopping: "20000-40000"  # Port hopping range (optional)
 
-# Routing Configuration: determines which traffic goes through the proxy
+# Routing Configuration
 routing:
-  default_action: "proxy"        # Default: proxy (all traffic) or direct (bypass all)
+  # "direct" = safe default for TUN mode.
+  # Only domains in proxy_domains go through the tunnel.
+  # Everything else (Feishu, WeChat, DingTalk, Baidu, etc.) goes direct automatically.
+  # Use "proxy" ONLY if you want ALL traffic tunneled (not recommended with TUN mode).
+  default_action: "direct"
+
   block_ipv6: true               # Block IPv6 to prevent leaks (strongly recommended)
 
-  # Process-level routing: only these processes use the private proxy
-  proxy_processes:
-    - "Telegram.exe"
-    - "Discord.exe"
-    - "chrome.exe"
-
-  # These processes connect directly (bypass private proxy)
-  direct_processes:
-    - "WeChat.exe"
-    - "DingTalk.exe"
-
-  # Domain-level routing
+  # === AI Service Domains (go through tunnel) ===
+  # Only list domains you cannot access directly.
+  # Example: Anthropic/Claude is geo-blocked in mainland China.
+  # OpenAI, Google AI, etc. can be added here if also blocked in your network.
   proxy_domains:
-    - "telegram.org"
-    - "t.me"
-    - "discord.com"
+    - "anthropic.com"
+    - "claude.ai"
+    # Add more only if blocked in your environment, e.g.:
+    # - "openai.com"
+    # - "generativelanguage.googleapis.com"
+    # - "huggingface.co"
 
-  direct_domains:
-    - "baidu.com"
-    - "qq.com"
+  # === Process-based overrides (optional, TUN mode only) ===
+  # Force specific processes through tunnel regardless of domain rules.
+  # proxy_processes:
+  #   - "Code.exe"       # VS Code / Cursor
+  #
+  # Note: direct_processes is usually NOT needed with default_action: direct.
+  # direct_processes:
+  #   - "Feishu.exe"    # Already goes direct — no entry needed
 
 # DNS Configuration
 dns:
-  fake_ip: true                     # Enable Fake-IP mode (strongly recommended)
-  fake_ipv4_range: "198.18.0.0/15"  # Fake-IP address range
-  remote_dns: "https://8.8.8.8/dns-query"  # Remote DNS (resolved through proxy)
+  fake_ip: true                              # Enable Fake-IP (TUN mode only, ignored in proxy mode)
+  fake_ipv4_range: "198.18.0.0/15"
+  remote_dns: "https://8.8.8.8/dns-query"   # Encrypted DoH through tunnel
 
 # TUN Device Configuration
 tun:
-  auto_mtu: true                 # Auto-detect and align MTU
-  # mtu: 1400                    # Manual MTU override (when auto_mtu=false)
+  mode: "proxy"      # "proxy" = safe SOCKS5 on 127.0.0.1:7891 (recommended, no admin needed)
+                     # "tun"   = system-wide capture (requires admin; all traffic goes through
+                     #           vibe-tun, if tunnel fails the whole machine loses internet)
+  listen_port: 7891  # Only used in proxy mode
+  auto_mtu: true

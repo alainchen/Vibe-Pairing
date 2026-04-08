@@ -75,7 +75,10 @@ async function toggleConnection() {
           ? t('connection.connected_proxy')
           : t('connection.connected_tun')
         activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: info })
-        await syncStatus()
+        // Optimistic update: mark connected immediately so header status updates,
+        // then sync full status (IP/ISP) in background
+        connected.value = true
+        syncStatus()  // non-blocking, updates IP details when ready
       }
     } catch (e: any) {
       activities.value.unshift({ time: new Date().toLocaleTimeString('en-GB'), text: `Error: ${e.message || e}` })
