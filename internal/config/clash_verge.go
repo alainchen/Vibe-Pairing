@@ -265,8 +265,8 @@ func generateRulesEnhancement(cfg *UserConfig) string {
 }
 
 // GenerateStandaloneClashConfig generates a complete, minimal Clash/Mihomo
-// config file that can run as a standalone proxy. Designed for company
-// environments where the user doesn't have Clash Verge installed.
+// config file that can run as a standalone proxy. Designed for environments
+// where the user doesn't have Clash Verge installed.
 //
 // The config creates a SOCKS5+HTTP proxy on localhost that routes only
 // AI domains through the Hy2 tunnel; all other traffic goes DIRECT.

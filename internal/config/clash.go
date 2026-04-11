@@ -26,7 +26,7 @@ type ClashConfig struct {
 // Architecture:
 //   App -> Clash(vibe-pairing group) -> L1(Gateway) -> Hysteria2(Remote L2 Node) -> Internet
 //
-// For home users with Clash, this adds:
+// For users with Clash, this adds:
 //   - A Hysteria2 proxy entry pointing to the remote server
 //   - A proxy-group "vibe-pairing" with the nested chain
 //   - Process/domain rules for selective routing

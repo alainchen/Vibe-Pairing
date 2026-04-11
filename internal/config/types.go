@@ -272,7 +272,7 @@ func DefaultProxyGroups() []ProxyGroup {
 		{
 			Name:    "Global Services",
 			Icon:    "🌏",
-			Enabled: false, // Disabled by default — high traffic, use with caution on home broadband
+			Enabled: false, // Disabled by default — high traffic, enable with caution
 			Domains: []string{
 				// Superset: includes all AI Services domains + general overseas sites
 				"anthropic.com",

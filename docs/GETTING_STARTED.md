@@ -152,7 +152,7 @@ If you have the GUI build:
 
 ---
 
-## Alternative: Clash Verge Integration (Home Users)
+## Alternative: Clash Verge Integration
 
 If you already use **Clash Verge** as your proxy, VP can integrate directly — no separate sing-box needed:
 
@@ -174,7 +174,7 @@ vibe clash remove
 
 ---
 
-## Alternative: Standalone Clash (Company/No Clash Verge)
+## Alternative: Standalone Clash (No Clash Verge)
 
 Generate a lightweight Clash/Mihomo config that routes only AI traffic:
 

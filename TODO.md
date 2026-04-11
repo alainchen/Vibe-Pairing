@@ -1,7 +1,7 @@
 # Vibe-Pairing TODO & Strategic Roadmap
 
 ## Legend
-- `[x]` Done | `[ ]` Not started | `[/]` In progress | `🏠` Needs home machine | `🌐` Needs server | `📢` Public Release Goal
+- `[x]` Done | `[ ]` Not started | `[/]` In progress | `🌐` Needs server | `📢` Public Release Goal
 
 ---
 
@@ -11,7 +11,7 @@
 ### Completed in v0.7.2
 - [x] **Clash Verge auto-integration**: `vibe clash inject/remove/status` — auto-detect Clash Verge, inject VP proxy/group/rules into per-subscription enhancement files
 - [x] **Clash Verge detection**: Parse `profiles.yaml`, locate active subscription and enhancement file UIDs
-- [x] **Standalone Clash config**: `vibe clash generate` — create minimal Clash/Mihomo config for company environments without Clash Verge
+- [x] **Standalone Clash config**: `vibe clash generate` — create minimal Clash/Mihomo config for restricted environments without Clash Verge
 - [x] **Chain proxy (dialer-proxy)**: Route Hy2 QUIC/UDP through existing Clash proxy group to bypass ISP-level UDP filtering
 - [x] **Per-subscription enhancement files**: Correct injection point — not `Merge.yaml` but UID-based proxies/groups/rules YAML files
 - [x] **Inject/Remove lifecycle**: Backup → inject → restore pattern with `.bak` files

@@ -123,7 +123,7 @@ cp configs/example.yaml my-config.yaml
 # TUN 模式（全局代理，需管理员权限，DNS + IPv6 全保护）
 vibe run --config my-config.yaml
 
-# 代理模式（SOCKS5+HTTP，无需管理员，适合公司网络）
+# 代理模式（SOCKS5+HTTP，无需管理员，适合受限网络环境）
 vibe run --config my-config.yaml --mode proxy
 # 然后在终端或 AI IDE 中设置: HTTPS_PROXY=socks5://127.0.0.1:7891
 
@@ -139,7 +139,7 @@ vibe check
 | DNS 防泄漏 | ✅（Fake-IP + 远端 DoH） | ⚠️ 系统 DNS 可能对 ISP 可见 |
 | IPv6 防泄漏 | ✅ 路由层拦截 | ❌ 系统 IPv6 绕过代理 |
 | 是否需要管理员 | 是 | 否 |
-| 公司网络安全 | ⚠️ 可能断网 | ✅ 安全 |
+| 受限网络兼容性 | ⚠️ 可能断网 | ✅ 安全 |
 
 ### AI IDE 快速接入（Claude Code / Cursor）
 
@@ -165,9 +165,9 @@ claude
 
 > **为什么默认只代理 Anthropic/Claude？** 大多数环境中 OpenAI/Gemini/Cursor 可以直连，只有 Anthropic 在部分地区被封锁。默认 `proxy_groups` 启用 Claude Only + AI Services。通过 `vibe groups` 或 GUI 切换组。
 
-### 链式代理：家里 + Clash Verge
+### 链式代理：配合 Clash Verge 使用
 
-如果你在家已经使用 Clash Verge / Mihomo，VP 可以生成 Clash 配置片段，通过你的 Hy2 节点链式代理：
+如果你已经使用 Clash Verge / Mihomo，VP 可以生成 Clash 配置片段，通过你的 Hy2 节点链式代理：
 
 ```bash
 # 生成 Clash 片段（单组 vibe-pairing + AI 域名规则）

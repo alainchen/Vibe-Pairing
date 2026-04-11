@@ -173,9 +173,9 @@ claude
 
 > **Why only Anthropic/Claude by default?** In most environments, OpenAI/Gemini/Cursor are directly accessible — only Anthropic is geo-blocked in certain regions. The default `proxy_groups` enable Claude Only + AI Services. Toggle groups via `vibe groups` or the GUI.
 
-### Chain Proxy with Clash Verge (Home Network)
+### Chain Proxy with Clash Verge
 
-If you already use Clash Verge / Mihomo at home, VP can generate a Clash config snippet to chain through your Hy2 node:
+If you already use Clash Verge / Mihomo, VP can generate a Clash config snippet to chain through your Hy2 node:
 
 ```bash
 # Generate Clash snippet (single vibe-pairing group with AI domains)

@@ -26,7 +26,7 @@ Routes traffic through a trusted friend's Hysteria2 node (QUIC/UDP).
 - **GUI**: Wails v3 + Vue3, 6 pages, i18n (en/zh/ja), AI Services / General split connectivity test panel
 - **Config**: sing-box JSON + Clash/Mihomo YAML + Clash Verge enhancement files
 - **Routing**: TUN **Rule mode** (`default_action: direct` + AI proxy_domains whitelist) — safe default
-- **Proxy Mode (default in GUI)**: SOCKS5/HTTP on `127.0.0.1:7891`, no admin, safe for company networks
+- **Proxy Mode (default in GUI)**: SOCKS5/HTTP on `127.0.0.1:7891`, no admin, safe for restricted networks
 - **TUN Mode**: System-wide with direct-first routing — only whitelisted domains go through tunnel
 - **CI**: GitHub Actions matrix (Win/Mac/Linux) — CLI nightly + GUI release on tag push
 - **Tests**: 70+ tests across 7 packages (all passing)
@@ -44,8 +44,8 @@ Routes traffic through a trusted friend's Hysteria2 node (QUIC/UDP).
 
 ## Environment Notes
 
-- **Work (公司)**: Two options: (a) `vibe run --mode proxy` (sing-box SOCKS5); (b) `vibe clash generate` for a standalone Clash/Mihomo instance
-- **Home (家里)**: `vibe clash inject` into existing Clash Verge — chain proxy via `dialer-proxy` to bypass UDP blocking
+- **Restricted networks** (no Clash): Two options: (a) `vibe run --mode proxy` (sing-box SOCKS5); (b) `vibe clash generate` for a standalone Clash/Mihomo instance
+- **With Clash Verge**: `vibe clash inject` into existing Clash Verge — chain proxy via `dialer-proxy` to bypass UDP blocking
 - **Friend's server**: Windows PC or VPS — see `docs/SERVER_DEPLOY.md`
 - **Real config**: `~/.vibe-pairing/config.yaml` (gitignored) — server/password in private config only
 

@@ -21,7 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Clash Verge auto-integration**: `vibe clash inject` auto-detects Clash Verge, injects VP proxy/group/rules into per-subscription enhancement files (proxies/groups/rules UIDs)
 - **`vibe clash status`**: Displays Clash Verge installation, active subscription, enhancement file paths, and VP injection state
 - **`vibe clash remove`**: Restores Clash Verge to pre-VP state from `.bak` backups
-- **`vibe clash generate`**: Creates a complete standalone Clash/Mihomo config for company environments without Clash Verge (SOCKS5+HTTP proxy with AI-only routing)
+- **`vibe clash generate`**: Creates a complete standalone Clash/Mihomo config for restricted environments without Clash Verge (SOCKS5+HTTP proxy with AI-only routing)
 - **Chain proxy (`dialer-proxy`)**: Routes Hysteria2 QUIC/UDP through existing Clash proxy groups to bypass ISP-level UDP filtering — critical discovery: direct cross-border UDP is blocked, but TCP-tunneled UDP works
 - **VP marker system**: `# Managed by Vibe-Pairing` comment marker in enhancement files to detect injection state
 - **ClashVergeInfo struct**: Holds detected installation paths, active subscription, enhancement file locations
