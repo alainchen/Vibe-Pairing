@@ -152,6 +152,43 @@ If you have the GUI build:
 
 ---
 
+## Alternative: Clash Verge Integration (Home Users)
+
+If you already use **Clash Verge** as your proxy, VP can integrate directly — no separate sing-box needed:
+
+```bash
+# Check if Clash Verge is detected
+vibe clash status
+
+# Inject VP proxy/group/rules into Clash Verge
+vibe clash inject --config my-config.yaml
+
+# → Reload Clash Verge subscription to activate
+# → All Claude/AI traffic now routes through your private node
+```
+
+To undo:
+```bash
+vibe clash remove
+```
+
+---
+
+## Alternative: Standalone Clash (Company/No Clash Verge)
+
+Generate a lightweight Clash/Mihomo config that routes only AI traffic:
+
+```bash
+vibe clash generate -o vibe-clash.yaml
+
+# Run with mihomo/clash:
+mihomo -f vibe-clash.yaml
+# → SOCKS5+HTTP proxy on 127.0.0.1:7891
+# → Set HTTPS_PROXY=socks5://127.0.0.1:7891 in Claude Code
+```
+
+---
+
 ## Troubleshooting
 
 | Problem | Solution |
@@ -161,3 +198,5 @@ If you have the GUI build:
 | Health check: Offline | Check server firewall (UDP port must be open) |
 | DNS leak detected | Ensure `dns.fake_ip: true` in config |
 | IPv6 leak | Ensure `routing.block_ipv6: true` in config |
+| ISP blocks UDP | Use `dialer-proxy` in config or Clash chain proxy |
+

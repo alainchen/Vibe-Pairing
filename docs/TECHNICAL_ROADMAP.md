@@ -1,6 +1,6 @@
 # Vibe-Pairing: Technical Roadmap & Future Architecture
 
-> Prepared for external review. Current version: v0.6.6 (2026-04-06)
+> Prepared for external review. Current version: v0.7.2 (2026-04-11)
 
 ---
 
@@ -33,8 +33,9 @@ graph LR
     Audit -.->|"verify"| Internet
 ```
 
-**Core Stack**: Go 1.26.1 | Wails v3 | Vue 3 | sing-box (subprocess)  
-**License**: MIT (codebase) + GPLv3 (sing-box, external binary only)
+**Core Stack**: Go 1.26.1 | Wails v3 | Vue 3 | sing-box (subprocess) | Clash/Mihomo (optional)  
+**License**: MIT (codebase) + GPLv3 (sing-box, external binary only)  
+**New in v0.7.2**: Clash Verge auto-integration — `vibe clash inject` adds chain proxy support without running separate sing-box
 
 ---
 

@@ -1,11 +1,13 @@
 # GitHub Release Guide
 
-> How to create releases and distribute Vibe-Pairing binaries.
+> How to create releases and distribute Vibe-Pairing binaries. Updated for v0.7.2.
 
 ## Prerequisites
 
 - GitHub CLI (`gh`) installed: `winget install GitHub.cli`
 - Logged in: `gh auth login`
+- All tests passing: `go test ./...`
+- Privacy audit clean: `task privacy:audit`
 
 ---
 
@@ -135,6 +137,29 @@ jobs:
 git tag -a vX.X.X -m "vX.X.X"
 git push origin vX.X.X
 # → GitHub Actions builds 5 binaries and creates release automatically
+```
+
+> **⚠️ Free GitHub accounts**: Actions minutes are limited. Build only on tagged releases, not every push. Consider building locally for patch releases.
+
+### Pre-Release Checklist
+
+```bash
+# 1. Tests
+go test ./... -count=1
+
+# 2. Build
+go build -o vibe.exe ./cmd/vibe
+
+# 3. Privacy audit
+task privacy:audit
+
+# 4. Verify clash integration
+vibe clash status
+
+# 5. Update docs
+# CHANGELOG.md, TODO.md, README.md, README_ZH.md, AGENTS.md
+# docs/SERVER_DEPLOY.md, docs/SERVER_DEPLOY_ZH.md, docs/RELEASE_GUIDE.md
+# docs/GETTING_STARTED.md, docs/TECHNICAL_ROADMAP.md
 ```
 
 ---

@@ -11,6 +11,32 @@ tasks:
     cmds:
       - go build -o vibe{{exeExt}} ./cmd/vibe/
 
+  test:
+    summary: Run comprehensive backend unit tests
+    desc: Runs all Go tests across all packages.
+    cmds:
+      - go test ./... -v
+
+  test:quick:
+    summary: Quick test (no verbose)
+    cmds:
+      - go test ./...
+
+  clash:status:
+    summary: Check Clash Verge integration status
+    cmds:
+      - go run ./cmd/vibe clash status
+
+  clash:inject:
+    summary: Inject VP config into Clash Verge
+    cmds:
+      - go run ./cmd/vibe clash inject
+
+  clash:generate:
+    summary: Generate standalone Clash config
+    cmds:
+      - go run ./cmd/vibe clash generate -o vibe-clash.yaml
+
   dev:gui:
     summary: Run the GUI in hot-reload development mode
     desc: Initiates the Wails v3 dev server for the frontend.
@@ -25,14 +51,15 @@ tasks:
     cmds:
       - task build
 
-  test:
-    summary: Run comprehensive backend unit tests
-    cmds:
-      - go test ./internal/... -v
-
   install:deps:
     summary: Install all project dependencies (Go & Node)
     cmds:
       - go mod tidy
       - cmd: cd gui/vibe-pairing-gui && go mod tidy
       - cmd: cd gui/vibe-pairing-gui/frontend && npm install
+
+  privacy:audit:
+    summary: Check for any sensitive data leaks in tracked files
+    cmds:
+      - cmd: git grep -n "119.230.198" -- ":(exclude)*.log" || echo "CLEAN - no real IPs"
+      - cmd: git grep -n "CFBWI\|zYOV3\|alain:" -- ":(exclude)*.log" || echo "CLEAN - no passwords"

@@ -14,6 +14,8 @@ func TestClashYAML_ValidStructure(t *testing.T) {
 	cfg := DefaultUserConfig()
 	cfg.PrivateNode.Server = "1.2.3.4"
 	cfg.PrivateNode.Password = "test-pwd"
+	// Clear proxy groups to test legacy path
+	cfg.Routing.ProxyGroups = nil
 	cfg.Routing.ProxyProcesses = []string{"Telegram.exe"}
 	cfg.Routing.ProxyDomains = []string{"telegram.org"}
 	cfg.Routing.DirectProcesses = []string{"WeChat.exe"}

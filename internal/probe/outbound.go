@@ -23,6 +23,14 @@ type OutboundInfo struct {
 	Org string `json:"org,omitempty"`
 	// City (if available)
 	City string `json:"city,omitempty"`
+	// Region/state
+	Region string `json:"region,omitempty"`
+	// ASN (Autonomous System Number) e.g. "AS906"
+	ASN string `json:"asn,omitempty"`
+	// Timezone e.g. "America/Los_Angeles"
+	Timezone string `json:"timezone,omitempty"`
+	// Coordinates e.g. "34.0522,-118.2437"
+	Loc string `json:"loc,omitempty"`
 	// Whether the IP appears to be a corporate gateway/VPN
 	IsGateway bool `json:"is_gateway"`
 	// Local network interface info
@@ -83,6 +91,23 @@ func DetectOutbound() (*OutboundInfo, error) {
 		}
 		if city, ok := result["city"].(string); ok {
 			info.City = city
+		}
+		if region, ok := result["region"].(string); ok {
+			info.Region = region
+		}
+		if tz, ok := result["timezone"].(string); ok {
+			info.Timezone = tz
+		}
+		if loc, ok := result["loc"].(string); ok {
+			info.Loc = loc
+		}
+		// ipinfo.io: org field often has ASN prefix like "AS906 DMIT"
+		if org, ok := result["org"].(string); ok && strings.HasPrefix(org, "AS") {
+			parts := strings.SplitN(org, " ", 2)
+			info.ASN = parts[0]
+			if len(parts) > 1 {
+				info.Org = parts[1]
+			}
 		}
 
 		if info.IP != "" {
@@ -199,6 +224,22 @@ func DetectOutboundViaProxy(proxyAddr string) (*OutboundInfo, error) {
 		}
 		if city, ok := result["city"].(string); ok {
 			info.City = city
+		}
+		if region, ok := result["region"].(string); ok {
+			info.Region = region
+		}
+		if tz, ok := result["timezone"].(string); ok {
+			info.Timezone = tz
+		}
+		if loc, ok := result["loc"].(string); ok {
+			info.Loc = loc
+		}
+		if org, ok := result["org"].(string); ok && strings.HasPrefix(org, "AS") {
+			parts := strings.SplitN(org, " ", 2)
+			info.ASN = parts[0]
+			if len(parts) > 1 {
+				info.Org = parts[1]
+			}
 		}
 
 		if info.IP != "" {

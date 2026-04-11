@@ -1,4 +1,4 @@
-# vibe-pairing: Example Configuration
+# vibe-pairing: Example Configuration (v0.8.0+)
 # This file defines all parameters for the nested proxy setup.
 # Used by: vibe run --config configs/example.yaml
 
@@ -14,34 +14,101 @@ private_node:
 
 # Routing Configuration
 routing:
-  # "direct" = safe default for TUN mode.
-  # Only domains in proxy_domains go through the tunnel.
-  # Everything else (Feishu, WeChat, DingTalk, Baidu, etc.) goes direct automatically.
-  # Use "proxy" ONLY if you want ALL traffic tunneled (not recommended with TUN mode).
+  # "direct" = safe default (Rule mode). Only domains in proxy_groups go through tunnel.
+  # "proxy"  = global mode. ALL traffic through tunnel (not recommended with TUN).
   default_action: "direct"
 
   block_ipv6: true               # Block IPv6 to prevent leaks (strongly recommended)
 
-  # === AI Service Domains (go through tunnel) ===
-  # Only list domains you cannot access directly.
-  # Example: Anthropic/Claude is geo-blocked in mainland China.
-  # OpenAI, Google AI, etc. can be added here if also blocked in your network.
-  proxy_domains:
-    - "anthropic.com"
-    - "claude.ai"
-    # Add more only if blocked in your environment, e.g.:
-    # - "openai.com"
-    # - "generativelanguage.googleapis.com"
-    # - "huggingface.co"
+  # == Proxy Groups (v0.8.0+) ==
+  # Three hierarchical groups with containment: Claude Only ⊂ AI Services ⊂ Global Services
+  # Each larger group is a superset of the smaller ones.
+  # Toggle enabled: true/false to activate/deactivate groups.
+  # Advanced users: edit domains/process_names directly.
+  proxy_groups:
+    - name: "Claude Only"
+      icon: "🤖"
+      enabled: true              # Always enabled — core use case
+      domains:
+        - "anthropic.com"
+        - "claude.ai"
+        - "console.anthropic.com"
+      process_names:
+        - "claude"
+        - "claude.exe"
+        - "Claude.exe"             # Claude Desktop (Electron)
 
-  # === Process-based overrides (optional, TUN mode only) ===
-  # Force specific processes through tunnel regardless of domain rules.
+    - name: "AI Services"
+      icon: "🧠"
+      enabled: true              # Recommended: covers all major AI coding tools
+      domains:
+        # Includes all Claude domains (containment)
+        - "anthropic.com"
+        - "claude.ai"
+        - "console.anthropic.com"
+        # + Other AI services
+        - "openai.com"
+        - "oai.azure.com"
+        - "generativelanguage.googleapis.com"
+        - "cursor.sh"
+        - "api.github.com"
+        - "copilot.github.com"
+        - "huggingface.co"
+        - "mistral.ai"
+        - "groq.com"
+        - "perplexity.ai"
+      process_names:
+        - "claude"
+        - "claude.exe"
+        - "Claude.exe"             # Claude Desktop
+        - "Code.exe"               # VS Code
+        - "code"
+        - "Cursor.exe"             # Cursor IDE
+        - "cursor"
+
+    - name: "Global Services"
+      icon: "🌏"
+      enabled: false             # OFF by default — high traffic, use on home broadband with caution
+      domains:
+        # Includes all AI Services domains (containment)
+        - "anthropic.com"
+        - "claude.ai"
+        - "console.anthropic.com"
+        - "openai.com"
+        - "oai.azure.com"
+        - "generativelanguage.googleapis.com"
+        - "cursor.sh"
+        - "api.github.com"
+        - "copilot.github.com"
+        - "huggingface.co"
+        - "mistral.ai"
+        - "groq.com"
+        - "perplexity.ai"
+        # + General overseas sites
+        - "google.com"
+        - "youtube.com"
+        - "github.com"
+        - "twitter.com"
+        - "x.com"
+        - "telegram.org"
+        - "reddit.com"
+        - "wikipedia.org"
+        - "medium.com"
+      process_names:
+        - "claude"
+        - "claude.exe"
+        - "Code.exe"
+        - "code"
+        - "chrome"
+        - "chrome.exe"
+        - "msedge.exe"
+
+  # Legacy fields (backward compatible, used only when proxy_groups is empty):
+  # proxy_domains:
+  #   - "anthropic.com"
+  #   - "claude.ai"
   # proxy_processes:
-  #   - "Code.exe"       # VS Code / Cursor
-  #
-  # Note: direct_processes is usually NOT needed with default_action: direct.
-  # direct_processes:
-  #   - "Feishu.exe"    # Already goes direct — no entry needed
+  #   - "Code.exe"
 
 # DNS Configuration
 dns:
@@ -52,7 +119,15 @@ dns:
 # TUN Device Configuration
 tun:
   mode: "proxy"      # "proxy" = safe SOCKS5 on 127.0.0.1:7891 (recommended, no admin needed)
-                     # "tun"   = system-wide capture (requires admin; all traffic goes through
-                     #           vibe-tun, if tunnel fails the whole machine loses internet)
+                     # "tun"   = system-wide capture (requires admin; use with caution)
   listen_port: 7891  # Only used in proxy mode
   auto_mtu: true
+
+  # Chain Proxy (Clash Verge integration):
+  # If your ISP blocks direct UDP to the Hy2 server, route through an existing
+  # Clash proxy group. Set this to the group name that has working overseas access.
+  # dialer_proxy: "国外流量"
+
+  # Bind Interface: Force outbound through a specific NIC when coexisting with
+  # another TUN adapter (e.g., Clash Verge's TUN).
+  # bind_interface: "WLAN"

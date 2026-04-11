@@ -64,9 +64,6 @@ jobs:
           - os: windows-latest
             build_cmd: wails3 task build
             zipfile: vibe-gui-windows-amd64.zip
-          - os: ubuntu-latest
-            build_cmd: wails3 task build
-            zipfile: vibe-gui-linux-amd64.zip
           - os: macos-latest
             build_cmd: wails3 task darwin:package:universal
             zipfile: vibe-gui-macos-universal.zip

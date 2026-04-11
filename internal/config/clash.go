@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -132,31 +133,83 @@ func buildClashProxies(cfg *UserConfig) []map[string]interface{} {
 		hy2["ports"] = node.PortHopping
 	}
 
+	// Chain proxy: route Hy2 UDP through an existing Clash proxy group.
+	// This is critical when the ISP blocks direct UDP to the Hy2 server.
+	// Example: dialer_proxy: "国外流量" → Hy2 UDP goes through existing proxy first.
+	if cfg.TUN.DialerProxy != "" {
+		hy2["dialer-proxy"] = cfg.TUN.DialerProxy
+	}
+
 	proxies = append(proxies, hy2)
 
 	return proxies
 }
 
+// clashGroupTag returns a Clash-safe proxy-group name from a ProxyGroup name.
+// e.g. "Claude Only" -> "vibe-claude-only", "AI Services" -> "vibe-ai-services"
+func clashGroupTag(name string) string {
+	lower := strings.ToLower(name)
+	// Replace spaces and non-ASCII with hyphens
+	var safe []byte
+	for i := 0; i < len(lower); i++ {
+		c := lower[i]
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+			safe = append(safe, c)
+		} else if c == ' ' || c == '_' || c == '-' {
+			if len(safe) > 0 && safe[len(safe)-1] != '-' {
+				safe = append(safe, '-')
+			}
+		}
+		// Skip non-ASCII characters
+	}
+	// Trim trailing hyphen
+	result := strings.TrimRight(string(safe), "-")
+	if result == "" {
+		result = "custom"
+	}
+	return "vibe-" + result
+}
+
 // buildClashProxyGroups creates proxy-groups for selective routing.
+// v0.8.0: Single flat "vibe-pairing" group — no sub-group hierarchy needed.
+// For chain proxy scenarios (Clash Verge + VP Hy2), all you need is one group
+// that routes Claude/AI domains through the Hy2 node for IP stability.
 func buildClashProxyGroups(cfg *UserConfig) []map[string]interface{} {
-	groups := []map[string]interface{}{
+	return []map[string]interface{}{
 		{
 			"name":    "vibe-pairing",
 			"type":    "select",
 			"proxies": []string{"vibe-private-node", "DIRECT"},
 		},
 	}
-
-	return groups
 }
 
-// buildClashRules generates rules for process and domain-based routing.
+// getEnabledGroups returns only the enabled ProxyGroups from config.
+func getEnabledGroups(cfg *UserConfig) []ProxyGroup {
+	var enabled []ProxyGroup
+	for _, g := range cfg.Routing.ProxyGroups {
+		if g.Enabled {
+			enabled = append(enabled, g)
+		}
+	}
+	return enabled
+}
+
+// buildClashRules generates Clash rules for domain/process-based routing.
+// v0.8.0: All active domains/processes are flattened into a single "vibe-pairing" group.
+// The internal proxy group hierarchy is used for sing-box fine-grained control;
+// Clash output is kept simple for chain proxy compatibility.
 func buildClashRules(cfg *UserConfig) []string {
 	var rules []string
 
-	// Process-based rules (Mihomo/Clash.Meta feature)
-	for _, proc := range cfg.Routing.ProxyProcesses {
+	// Process rules (higher priority)
+	for _, proc := range cfg.Routing.ActiveProxyProcesses() {
 		rules = append(rules, fmt.Sprintf("PROCESS-NAME,%s,vibe-pairing", proc))
+	}
+
+	// Domain rules from active proxy groups
+	for _, domain := range cfg.Routing.ActiveProxyDomains() {
+		rules = append(rules, fmt.Sprintf("DOMAIN-SUFFIX,%s,vibe-pairing", domain))
 	}
 
 	// Direct process rules
@@ -164,11 +217,7 @@ func buildClashRules(cfg *UserConfig) []string {
 		rules = append(rules, fmt.Sprintf("PROCESS-NAME,%s,DIRECT", proc))
 	}
 
-	// Domain rules
-	for _, domain := range cfg.Routing.ProxyDomains {
-		rules = append(rules, fmt.Sprintf("DOMAIN-SUFFIX,%s,vibe-pairing", domain))
-	}
-
+	// Direct domain rules
 	for _, domain := range cfg.Routing.DirectDomains {
 		rules = append(rules, fmt.Sprintf("DOMAIN-SUFFIX,%s,DIRECT", domain))
 	}

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -51,6 +52,10 @@ func main() {
 		cmdBrowser()
 	case "fix-tz":
 		cmdFixTimezone()
+	case "groups":
+		cmdGroups()
+	case "clash":
+		cmdClash()
 	case "run":
 		cmdRun()
 	case "launch":
@@ -78,12 +83,14 @@ Usage:
 
 Commands:
   generate    Generate proxy configuration from a YAML config file
+  groups      List and manage proxy groups (Claude Only / AI Services / Global Services)
   probe       Detect network environment (MTU, outbound IP)
   link        Encode/decode VideLink share codes
   check       Pre-flight security audit (IP type, DNS, WebRTC, timezone)
   health      Check remote node online status
   browser     Launch anti-fingerprint Chrome session
   fix-tz      Align system timezone with IP geolocation
+  clash       Clash Verge integration (inject/remove/status/generate)
   run         Start sing-box tunnel (auto-downloads sing-box)
   launch      One-click: tunnel -> audit -> fix -> launch app
   api         Start JSON-RPC server for GUI (stdin/stdout)
@@ -102,11 +109,16 @@ Examples:
   vibe generate --config configs/example.yaml --format clash
   vibe generate -c config.yaml -f clash --merge ~/.config/clash/config.yaml
   vibe generate -c config.yaml -o singbox.json
+  vibe groups                              # list proxy groups
+  vibe groups --config my-config.yaml      # list from specific config
   vibe probe
   vibe probe --target 8.8.8.8
-  vibe probe ai                          # test AI services directly
-  vibe probe ai --via-tunnel             # test AI services through SOCKS5 :7891
-  vibe probe ai --via-tunnel --proxy 127.0.0.1:7891
+  vibe probe ai                            # test AI services directly
+  vibe probe ai --via-tunnel               # test through SOCKS5 :7891
+  vibe clash status                          # check Clash Verge integration
+  vibe clash inject                          # inject VP into Clash Verge
+  vibe clash remove                          # remove VP from Clash Verge
+  vibe clash generate -o vibe-clash.yaml     # standalone Clash config
   vibe link encode --server 1.2.3.4 --port 443 --password secret
   vibe link decode vibe://...`)
 }
@@ -894,4 +906,267 @@ func cmdServerCheck() {
 	fmt.Println(string(data))
 }
 
+// cmdGroups lists proxy groups from the config file.
+func cmdGroups() {
+	configPath := "configs/example.yaml"
 
+	args := os.Args[2:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--config", "-c":
+			if i+1 < len(args) {
+				configPath = args[i+1]
+				i++
+			}
+		}
+	}
+
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error reading config: %v\n", err)
+		os.Exit(1)
+	}
+
+	var userCfg config.UserConfig
+	if err := yaml.Unmarshal(data, &userCfg); err != nil {
+		fmt.Fprintf(os.Stderr, "Error parsing config: %v\n", err)
+		os.Exit(1)
+	}
+
+	groups := userCfg.Routing.ProxyGroups
+	if len(groups) == 0 {
+		// No groups defined, show defaults
+		groups = config.DefaultProxyGroups()
+		fmt.Println("No proxy groups in config, showing defaults:")
+	}
+
+	fmt.Println("Vibe-Pairing Proxy Groups")
+	fmt.Println("═══════════════════════════════════════════════════")
+	fmt.Printf("  %-4s  %-16s  %-8s  %-8s  %s\n", "Icon", "Name", "Status", "Domains", "Processes")
+	fmt.Println("  ─────────────────────────────────────────────────")
+
+	for _, g := range groups {
+		status := "OFF"
+		statusIcon := "⬚"
+		if g.Enabled {
+			status = "ON"
+			statusIcon = "✅"
+		}
+		fmt.Printf("  %-4s  %-16s  %s %-5s  %-8d  %d\n",
+			g.Icon, g.Name, statusIcon, status, len(g.Domains), len(g.ProcessNames))
+	}
+
+	fmt.Println("═══════════════════════════════════════════════════")
+
+	// Show active summary
+	activeDomains := userCfg.Routing.ActiveProxyDomains()
+	activeProcs := userCfg.Routing.ActiveProxyProcesses()
+	fmt.Printf("\nActive: %d unique domains, %d unique processes\n", len(activeDomains), len(activeProcs))
+	fmt.Printf("Default action: %s\n", userCfg.Routing.DefaultAction)
+}
+
+// cmdClash provides Clash Verge integration and standalone Clash config generation.
+//
+// Usage:
+//
+//	vibe clash status                           # detect Clash Verge, show VP integration status
+//	vibe clash inject                           # inject VP proxy/group/rules into Clash Verge
+//	vibe clash inject --config ~/.vibe-pairing/config.yaml
+//	vibe clash remove                           # restore Clash Verge to pre-VP state
+//	vibe clash generate                         # generate standalone Clash config to stdout
+//	vibe clash generate -o vibe-clash.yaml      # write to file
+func cmdClash() {
+	if len(os.Args) < 3 {
+		fmt.Println(`Usage: vibe clash <subcommand>
+
+Subcommands:
+  status      Detect Clash Verge and show VP integration status
+  inject      Inject VP proxy/group/rules into Clash Verge
+  remove      Remove VP config from Clash Verge (restore backup)
+  generate    Generate a standalone Clash/Mihomo config
+
+Flags:
+  --config, -c   Path to VP config YAML (default: ~/.vibe-pairing/config.yaml)
+  --output, -o   Output file path for 'generate' (default: stdout)`)
+		os.Exit(1)
+	}
+
+	subcmd := os.Args[2]
+	configPath := defaultConfigPath()
+	outputPath := ""
+
+	args := os.Args[3:]
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--config", "-c":
+			if i+1 < len(args) {
+				configPath = args[i+1]
+				i++
+			}
+		case "--output", "-o":
+			if i+1 < len(args) {
+				outputPath = args[i+1]
+				i++
+			}
+		}
+	}
+
+	switch subcmd {
+	case "status":
+		cmdClashStatus()
+	case "inject":
+		cmdClashInject(configPath)
+	case "remove":
+		cmdClashRemove()
+	case "generate":
+		cmdClashGenerate(configPath, outputPath)
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown clash subcommand: %s\n", subcmd)
+		os.Exit(1)
+	}
+}
+
+func cmdClashStatus() {
+	info, err := config.DetectClashVerge()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[FAIL] %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Vibe-Pairing × Clash Verge Status")
+	fmt.Println("══════════════════════════════════════")
+	fmt.Printf("  Installed:     %s\n", boolIcon(info.Installed))
+	fmt.Printf("  Data Dir:      %s\n", info.DataDir)
+	fmt.Printf("  Subscription:  %s (%s)\n", info.ActiveName, info.ActiveUID)
+	fmt.Printf("  Proxies File:  %s\n", shortPath(info.ProxiesFile))
+	fmt.Printf("  Groups File:   %s\n", shortPath(info.GroupsFile))
+	fmt.Printf("  Rules File:    %s\n", shortPath(info.RulesFile))
+	fmt.Printf("  VP Injected:   %s\n", boolIcon(info.VPInjected))
+	fmt.Println("══════════════════════════════════════")
+
+	if info.VPInjected {
+		fmt.Println("[OK] VP is active in Clash Verge. Reload Clash to apply changes.")
+	} else {
+		fmt.Println("[--] VP not injected. Run 'vibe clash inject' to set up.")
+	}
+}
+
+func cmdClashInject(configPath string) {
+	// Load VP config
+	userCfg := loadUserConfig(configPath)
+
+	// Detect Clash Verge
+	info, err := config.DetectClashVerge()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[FAIL] %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Printf("Injecting VP into Clash Verge subscription: %s\n", info.ActiveName)
+
+	if err := config.InjectVPConfig(info, userCfg); err != nil {
+		fmt.Fprintf(os.Stderr, "[FAIL] %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("[OK] VP config injected successfully!")
+	fmt.Println("     Reload Clash Verge subscription to activate.")
+	fmt.Println()
+	fmt.Println("Enhanced files:")
+	fmt.Printf("  Proxies: %s\n", shortPath(info.ProxiesFile))
+	fmt.Printf("  Groups:  %s\n", shortPath(info.GroupsFile))
+	fmt.Printf("  Rules:   %s\n", shortPath(info.RulesFile))
+	fmt.Println()
+	fmt.Printf("Domains routed through vibe-pairing: %d\n", len(userCfg.Routing.ActiveProxyDomains()))
+	fmt.Println("To undo: vibe clash remove")
+}
+
+func cmdClashRemove() {
+	info, err := config.DetectClashVerge()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[FAIL] %v\n", err)
+		os.Exit(1)
+	}
+
+	if !info.VPInjected {
+		fmt.Println("[--] VP is not injected. Nothing to remove.")
+		return
+	}
+
+	if err := config.RemoveVPConfig(info); err != nil {
+		fmt.Fprintf(os.Stderr, "[FAIL] %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("[OK] VP config removed. Clash Verge restored to pre-VP state.")
+	fmt.Println("     Reload Clash Verge subscription to apply.")
+}
+
+func cmdClashGenerate(configPath, outputPath string) {
+	userCfg := loadUserConfig(configPath)
+
+	data, err := config.GenerateStandaloneClashConfig(userCfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	if outputPath == "" {
+		fmt.Print(string(data))
+	} else {
+		if err := os.WriteFile(outputPath, data, 0644); err != nil {
+			fmt.Fprintf(os.Stderr, "Error writing: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("[OK] Standalone Clash config written to %s\n", outputPath)
+		fmt.Println("     Run: mihomo -f " + outputPath)
+	}
+}
+
+// loadUserConfig loads a UserConfig from the given YAML path,
+// falling back to the default config if the file doesn't exist.
+func loadUserConfig(path string) *config.UserConfig {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[WARN] Config not found at %s, using defaults\n", path)
+		return config.DefaultUserConfig()
+	}
+
+	var userCfg config.UserConfig
+	if err := yaml.Unmarshal(data, &userCfg); err != nil {
+		fmt.Fprintf(os.Stderr, "Error parsing config: %v\n", err)
+		os.Exit(1)
+	}
+	return &userCfg
+}
+
+// defaultConfigPath returns the default VP config path.
+func defaultConfigPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "configs/example.yaml"
+	}
+	path := home + "/.vibe-pairing/config.yaml"
+	if _, err := os.Stat(path); err == nil {
+		return path
+	}
+	return "configs/example.yaml"
+}
+
+func boolIcon(b bool) string {
+	if b {
+		return "✅ Yes"
+	}
+	return "❌ No"
+}
+
+func shortPath(p string) string {
+	if p == "" {
+		return "(not configured)"
+	}
+	home, _ := os.UserHomeDir()
+	if home != "" {
+		p = strings.Replace(p, home, "~", 1)
+	}
+	return p
+}

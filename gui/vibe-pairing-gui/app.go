@@ -67,6 +67,10 @@ type ConnectionStatus struct {
 	ISP       string `json:"isp"`
 	Country   string `json:"country"`
 	City      string `json:"city"`
+	Region    string `json:"region"`
+	ASN       string `json:"asn"`
+	Timezone  string `json:"timezone"`
+	Loc       string `json:"loc"`
 	RTT       int64  `json:"rtt_ms"`
 	Uptime    string `json:"uptime"`
 	PID       int    `json:"pid"`
@@ -91,6 +95,10 @@ func (a *App) GetConnectionStatus() ConnectionStatus {
 		ISP:       info.Org,
 		Country:   info.Country,
 		City:      info.City,
+		Region:    info.Region,
+		ASN:       info.ASN,
+		Timezone:  info.Timezone,
+		Loc:       info.Loc,
 		Uptime:    status.Uptime,
 		PID:       status.PID,
 	}

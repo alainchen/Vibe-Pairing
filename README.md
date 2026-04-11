@@ -81,6 +81,7 @@ Result: [PASS] Ready
 | Command | Description |
 | --- | --- |
 | `vibe generate` | Generate sing-box / Clash config |
+| `vibe groups` | List proxy groups (Claude Only / AI Services / Global Services) |
 | `vibe probe` | Detect MTU and outbound IP |
 | `vibe probe ai` | Test AI service reachability (direct vs tunnel) |
 | `vibe check` | Pre-flight security audit (IP/DNS/WebRTC/TZ/IPv6) |
@@ -92,14 +93,14 @@ Result: [PASS] Ready
 | `vibe api` | JSON-RPC server for GUI (stdin/stdout) |
 | `vibe link encode/decode` | Encrypted share codes (VibeLink) |
 
-## GUI Client (v0.6.x)
+## GUI Client (v0.7.x)
 
-Vibe-Pairing features a fully-fledged, cross-platform native GUI built with **Wails v3 + Vue3**.
+Vibe-Pairing features a cross-platform native GUI built with **Wails v3 + Vue3**.
 
-- **No mock data**: 100% wired to the Go backend IPC.
+- **Real-time Dashboard**: Connection status, IP info (ISP/ASN/timezone), traffic chart, quick connectivity probe.
 - **Headless Background**: Zero console popups, invisible execution.
-- **Real-time Metrics**: Live SVG Sparklines and native OS Kill Switch integration.
 - **VibeLink Import/Export**: One-click configuration sharing.
+- **Proxy Groups**: Toggle Claude Only / AI Services / Global Services routing groups.
 
 ## Quick Start
 
@@ -125,9 +126,6 @@ vibe server deploy --port 443 --password "your-secret-password"
 # Edit your config with the node info provided by your server
 cp configs/example.yaml my-config.yaml
 
-# Pre-flight security audit
-vibe check
-
 # Start tunnel — choose a mode:
 
 # TUN mode (system-wide, requires admin/root, full DNS + IPv6 protection)
@@ -136,6 +134,9 @@ vibe run --config my-config.yaml
 # Proxy mode (SOCKS5+HTTP on 127.0.0.1:7891, no admin needed, safe for corporate networks)
 vibe run --config my-config.yaml --mode proxy
 # Then set in your terminal or AI IDE: HTTPS_PROXY=socks5://127.0.0.1:7891
+
+# Once connected, run the pre-flight security audit (verifies exit IP, DNS leak, timezone)
+vibe check
 ```
 
 ### Mode Security Comparison
@@ -158,16 +159,38 @@ vibe run --config my-config.yaml --mode proxy
 export HTTPS_PROXY=socks5://127.0.0.1:7891
 export HTTP_PROXY=socks5://127.0.0.1:7891
 
-# 3. Verify AI services are reachable through the tunnel
+# 3. Pre-flight security audit (verify exit IP is residential, no DNS leak)
+vibe check
+
+# 4. Verify AI services are reachable through the tunnel
 vibe probe ai --both
 # Shows side-by-side Direct vs Via Tunnel for:
 #   Claude (Anthropic), ChatGPT (OpenAI), Gemini, Cursor AI, GitHub Copilot
 
-# 4. Launch Claude Code (it will auto-use HTTPS_PROXY)
+# 5. Launch Claude Code (it will auto-use HTTPS_PROXY)
 claude
 ```
 
-> **Why only Anthropic/Claude by default?** In most environments, OpenAI/Gemini/Cursor are directly accessible — only Anthropic is geo-blocked in certain regions. The default `proxy_domains` list contains only `anthropic.com` + `claude.ai`. Add more in the GUI Config page or `example.yaml` as needed.
+> **Why only Anthropic/Claude by default?** In most environments, OpenAI/Gemini/Cursor are directly accessible — only Anthropic is geo-blocked in certain regions. The default `proxy_groups` enable Claude Only + AI Services. Toggle groups via `vibe groups` or the GUI.
+
+### Chain Proxy with Clash Verge (Home Network)
+
+If you already use Clash Verge / Mihomo at home, VP can generate a Clash config snippet to chain through your Hy2 node:
+
+```bash
+# Generate Clash snippet (single vibe-pairing group with AI domains)
+vibe generate --config my-config.yaml --format clash
+
+# Or merge directly into your Clash Verge config
+vibe generate --config my-config.yaml -f clash --merge ~/.config/clash/config.yaml
+```
+
+The generated snippet adds:
+- A `vibe-private-node` proxy (Hysteria2)
+- A `vibe-pairing` selector group
+- Domain rules for Claude/AI services → `vibe-pairing`
+
+> **Note**: Mihomo natively supports Hysteria2, so no additional TUN layer is needed. Your Clash Verge handles system proxy/TUN; VP just provides the Hy2 node for IP stability.
 
 ## Tech Stack
 

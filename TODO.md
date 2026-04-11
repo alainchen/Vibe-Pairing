@@ -1,93 +1,92 @@
 # Vibe-Pairing TODO & Strategic Roadmap
 
 ## Legend
-- `[x]` Done | `[ ]` Not started | `🏠` Needs home machine | `🌐` Needs server | `📢` Public Release Goal
+- `[x]` Done | `[ ]` Not started | `[/]` In progress | `🏠` Needs home machine | `🌐` Needs server | `📢` Public Release Goal
 
 ---
 
-## 🎯 Current Phase (v0.6.x): Stabilization
-*Focus: Locking down GUI stability, squashing critical bugs, establishing bulletproof CI/CD pipelines.*
+## 🎯 Current Phase (v0.7.x): Clash Integration & Chain Proxy
+*Focus: Seamless Clash Verge integration, chain proxy for ISP UDP bypass, real-world deployment.*
+
+### Completed in v0.7.2
+- [x] **Clash Verge auto-integration**: `vibe clash inject/remove/status` — auto-detect Clash Verge, inject VP proxy/group/rules into per-subscription enhancement files
+- [x] **Clash Verge detection**: Parse `profiles.yaml`, locate active subscription and enhancement file UIDs
+- [x] **Standalone Clash config**: `vibe clash generate` — create minimal Clash/Mihomo config for company environments without Clash Verge
+- [x] **Chain proxy (dialer-proxy)**: Route Hy2 QUIC/UDP through existing Clash proxy group to bypass ISP-level UDP filtering
+- [x] **Per-subscription enhancement files**: Correct injection point — not `Merge.yaml` but UID-based proxies/groups/rules YAML files
+- [x] **Inject/Remove lifecycle**: Backup → inject → restore pattern with `.bak` files
+- [x] **VP marker system**: `# Managed by Vibe-Pairing` marker to detect injection state
+- [x] **Privacy cleanup**: Removed real server IPs from all tracked files
+- [x] **10 new tests**: Enhancement generation, profiles parsing, inject/remove, standalone config
+- [x] **handoff.md rewrite**: Updated architecture, commands, and environment notes
+
+### Completed in v0.7.1
+- [x] **ProxyGroup system**: 3-tier hierarchy (Claude Only ⊂ AI Services ⊂ Global Services) with containment
+- [x] **Clash output simplified**: Single flat `vibe-pairing` group for chain proxy compatibility
+- [x] **Dashboard redesign**: Clash-Verge-inspired 2-column grid, IP info card, quick probe, traffic chart
+- [x] **IP Info card**: Country flag + IP/ISP/ASN/Location/Timezone/Coords from ipinfo.io
+- [x] **OutboundInfo extended**: Added ASN, Region, Timezone, Loc fields to probe module
+- [x] **Claude Desktop coverage**: Added `Claude.exe` process name to routing rules
+- [x] **Cursor IDE coverage**: Added `Cursor.exe`/`cursor` process names
+- [x] **Localhost exclusion**: Private IP direct rule before process rules
+- [x] **README v0.7.x**: Updated both EN/ZH, added Clash Verge chain proxy guide
 
 ### Completed in v0.6.9
-- [x] **Dashboard status sync**: Optimistic `connected = true` on StartTunnel success; no longer waits for slow `DetectOutbound()` probe
-- [x] **TUN direct-first routing**: `DefaultAction` changed from `"proxy"` to `"direct"` — TUN mode no longer routes 100% of traffic through tunnel (was killing Antigravity/Claude Code on failure)
-- [x] **`DefaultAIProxyDomains` preset**: Built-in AI service domain list (Anthropic, OpenAI, Google AI, HuggingFace, Mistral, Groq, Perplexity) auto-populated in new configs
-- [x] **GUI Proxy Domains editor**: Config page textarea for editing which domains go through tunnel, with Reset-to-defaults button and persistent save
-- [x] **TUN mode warning banner**: Red warning banner in Config page when TUN selected, naming affected tools
-- [x] **Domain connectivity test** (Clash Verge-style): Concurrent latency test panel for 10 common domains with color-coded bars
-- [x] **`example.yaml` overhaul**: Replaced placeholder domains (Telegram/Discord) with real AI service domains, `default_action: direct`
-- [x] **GUI Connection Mode selector**: TUN/Proxy toggle buttons added to Config.vue (this was previously listed as pending)
-- [x] **4 new tests**: `TestDefaultUserConfig_DirectFirst`, `TestGenerateJSON_TUN_DirectFirst`, `TestDefaultAIProxyDomains`, `TestGenerateJSON_TUN_ProxyDomainsRule`
-- [x] **`vibe probe ai`** command: CLI tests AI service reachability (Claude, ChatGPT, Gemini, Cursor, Copilot) — direct or via tunnel (`--via-tunnel`, `--both` for side-by-side comparison)
-- [x] **Connectivity test panel** (GUI): Split AI Services / General sections with Direct ↔ Via Tunnel toggle; all strings i18n'd (en/zh/ja)
-- [x] **Clash-correct routing mode labels**: GUI labels `default_action: direct` as "Rule mode" (not "Direct"), `default_action: proxy` as "Global mode" — matching Clash/Mihomo user expectations
+- [x] **TUN direct-first routing**: `DefaultAction: "direct"` — only listed domains/processes tunneled
+- [x] **`DefaultAIProxyDomains` preset**: Built-in AI service domain list
+- [x] **GUI Proxy Domains editor**: Config page textarea with reset-to-defaults
+- [x] **`vibe probe ai`**: CLI tests AI service reachability (direct vs tunnel)
 
-### Completed in v0.6.8
-- [x] **Config.vue TS2345**: Fixed missing `mode` field in `NodeConfig` literal objects (broke all GUI CI builds)
-- [x] **Fake-IP in proxy mode**: Disabled fake-IP DNS when mode=proxy (prevented Hysteria2 timeout)
-- [x] **Server deploy docs**: Wrote professional EN + ZH server deployment guides (Windows / Linux / home NAT)
-- [x] **README Quick Start**: Corrected CLI commands, removed non-existent `--mode docker` flags
-- [x] **TUN vs Proxy security boundary**: Documented in both READMEs
-
-### Completed in v0.6.7
-- [x] **GUI proxy mode default**: `StartTunnel` now defaults to proxy mode (no more network-wide disconnect on auth failure)
-- [x] **Activity log ANSI stripping**: Fixed garbled text in Dashboard Recent Activity feed
-- [x] **i18n**: Added `connected_proxy` / `connected_tun` status keys (en/zh/ja)
+### Pending (v0.7.x follow-up)
+- [ ] `wails3 generate bindings` — sync TypeScript with new Clash integration API
+- [ ] GUI Clash integration page — frontend wiring for inject/remove/status
+- [ ] Update `configs/example.yaml` with `dialer_proxy` and `bind_interface` examples
+- [ ] Tag v0.7.2 and push
 
 ### Pending High-Priority
-- [ ] 🌐 Verify Hysteria2 password on server (`~/.vibe-pairing/server/config.yaml`) — ask friend to check
-- [ ] 🏠 E2E connection test from home network (company network blocks UDP 443)
-- [ ] **Kill Switch**: Completely unimplemented — returns `disabled` state. Needs real `netsh`/`iptables`/`pf` integration
-- [ ] **Proxy DNS privacy**: fake-IP disabled in proxy mode (by design); future: route DNS via SOCKS5 remote resolve to prevent ISP seeing domain queries
-- [ ] **Anti-fingerprint browser**: `vibe browser` only sets Chrome launch flags — not deep fingerprint resistance (no canvas/WebGL spoofing)
-- [ ] **`vibe fix-tz`**: Modifies system timezone (side effect risk); consider switching to `TZ` env var injection instead
-- [ ] Debug Page: Investigate Ping/DNS diagnostic hanging issues
-- [ ] **TUN safe-restart**: If sing-box crashes in TUN mode, auto-restore routing table before `strict_route` leaves machine with no internet
+- [ ] **Kill Switch**: Unimplemented — needs real `netsh`/`iptables`/`pf` firewall rules
+- [ ] **TUN safe-restart**: Auto-restore routing table if sing-box crashes with `strict_route`
+- [ ] **Active health polling**: Periodic heartbeat during Running state
 
 ---
 
-## 🏗 Next Phase (v0.7.0): Server & Autonomy
-*Focus: Enhancing server-side deployment robustness and creating advanced networking failsafes.*
+## 🏗 Next Phase (v0.8.0): Public Beta Polish
+*Focus: Documentation, installer automation, Clash integration UI.*
 
-### Server-Side Hardening
-- [ ] DDNS configuration synchronization UI.
-- [ ] Boot auto-start setup via Go (Windows Task Scheduler / Linux systemd).
-- [ ] Multi-node failover handling logic.
+### Documentation & Packaging
+- [ ] **Docs Overhaul**: Full user-facing guides assuming zero networking background
+- [ ] NSIS installer (Windows) / macOS DMG generation in Wails GitHub Action
+- [ ] **Claude Code integration guide**: `HTTPS_PROXY` + auth flow for corporate users
 
-### Routing & Claude Code
-- [ ] sing-box `process_name` direct routing via eBPF or Windows hooks.
-- [ ] Setup Claude Code specific bypass env (`DISABLE_TELEMETRY=1`).
-- [ ] OAuth domain routing verification (ensure platform.claude.com runs smoothly through L2).
-
-### 🤖 AI-Native Features (Vibe Coding Focus)
-- [ ] **`vibe probe ai --watch`**: Continuous polling mode — auto-alerts if an AI service drops through the tunnel
-- [ ] **GUI Dashboard AI status**: Show live ✅/❌ status for Claude/Cursor/ChatGPT next to tunnel status card
-- [ ] **Per-AI-service routing notes** in GUI: explain why each domain needs tunneling (geo-block, rate-limit, etc.)
-- [ ] **Claude Code integration guide**: Docs explaining `HTTPS_PROXY` + `claudeai` auth flow for corporate users
-- [ ] **AI provider domain auto-update**: Check for new Anthropic/OpenAI subdomains and prompt user to add to proxy list
+### Advanced Features
+- [ ] **`vibe probe ai --watch`**: Continuous polling with auto-alerts
+- [ ] **Per-AI-service routing notes** in GUI: explain why each domain needs tunneling
+- [ ] Multi-node failover handling
+- [ ] Boot auto-start (Windows Task Scheduler / Linux systemd)
+- [ ] **Clash Verge reload trigger**: Programmatic reload after inject/remove
 
 ---
 
-## 📢 Public Release preparation (v0.8.0 - v0.9.0)
-*Focus: Documentation, installer automation, and removing all tech-debt before opening to widespread public eyes.*
-
-### Phase 1 (v0.8.0): Public Beta & Polish
-- [ ] **Technical Roadmap**: Update logic diagrams and clean up any dirty code traces.
-- [ ] **Docs Overhaul**: Draft full user-facing English and Chinese guides assuming zero networking background.
-- [ ] NSIS installer (Windows) / macOS DMG generation automated in Wails GitHub Action matrix.
-
-### Phase 2 (v0.9.0): Public Release Candidate
-- [ ] Homebrew / Scoop packaging scripts.
-- [ ] Security Code Audit: Verify pure Go cryptographic integrity for self-signed certificates.
-- [ ] Clean up `Taskfile.yml` build verbosity for external contributors.
-- [ ] Setup GitHub issues template and contributing guide.
+## 📢 Public Release (v0.9.0)
+- [ ] Homebrew / Scoop packaging
+- [ ] Security audit: Go crypto integrity for self-signed certificates
+- [ ] Clean up Taskfile.yml for external contributors
+- [ ] GitHub issues template and contributing guide
 
 ---
 
-## ✅ Completed Milestones
+## ✅ Completed Milestones (Cumulative)
 
-- CLI core operations (12 commands).
-- Wails v3 GUI built (6 pages, dark glassmorphism, KeepAlive IPC).
-- **Security**: 5-dim security audit + OS process isolation + Kill Switch FSM.
-- **Protocols**: VideLink AES-GCM + sing-box JSON Hysteria2 implementation.
-- GitHub Actions CI matrix builds for Windows, macOS, and Linux CLI + GUI binaries.
+- CLI core (14 commands including `vibe clash {inject|remove|status|generate}`)
+- Wails v3 GUI (6 pages, dark glassmorphism, KeepAlive IPC)
+- Clash Verge auto-integration (detect → inject → backup → restore)
+- Chain proxy via `dialer-proxy` (Hy2 UDP through existing proxy)
+- Standalone Clash config generation for company environments
+- ProxyGroup system with 3-tier containment hierarchy
+- IP info detection (ASN, timezone, coordinates via ipinfo.io)
+- Dashboard redesign (Clash-Verge-inspired information density)
+- Auto-reconnect tunnel with exponential backoff (5 retries)
+- OS process isolation (Windows Job Object, Linux pdeathsig)
+- 5-dimension security audit + VideLink AES-GCM
+- GitHub Actions CI matrix (Windows/macOS/Linux)
+- 70+ passing tests (config generator, ProxyGroups, Clash integration, VideLink)

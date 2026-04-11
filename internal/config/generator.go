@@ -261,6 +261,12 @@ func buildOutbounds(cfg *UserConfig) []interface{} {
 		},
 	}
 
+	// When coexisting with another TUN (e.g. Clash Verge), bind to the
+	// physical NIC so Hy2 UDP bypasses the other TUN's routing table.
+	if cfg.TUN.BindInterface != "" {
+		privateOutbound["bind_interface"] = cfg.TUN.BindInterface
+	}
+
 	// Add port hopping if configured
 	if node.PortHopping != "" {
 		privateOutbound["hop_ports"] = node.PortHopping
@@ -282,6 +288,10 @@ func buildOutbounds(cfg *UserConfig) []interface{} {
 
 // buildRoute constructs the routing rules.
 // Uses sing-box 1.11+ rule actions (sniff, hijack-dns, reject) instead of legacy outbounds.
+//
+// v0.8.0+: When ProxyGroups are defined, uses ActiveProxyDomains()/ActiveProxyProcesses()
+// to aggregate all enabled groups into deduplicated routing rules.
+// sing-box only has one proxy outbound (vibe-private), so groups are flattened.
 func buildRoute(cfg *UserConfig) SingboxRoute {
 	rules := []interface{}{
 		// Sniff: detect protocol for all inbound traffic (replaces inbound sniff field)
@@ -303,10 +313,27 @@ func buildRoute(cfg *UserConfig) SingboxRoute {
 		})
 	}
 
-	// Process-based routing: proxy specific processes
-	if len(cfg.Routing.ProxyProcesses) > 0 {
+	// Localhost / private network direct — MUST come before process rules.
+	// Without this, TUN + PROCESS-NAME rules would route local traffic
+	// (e.g., LiteLLM gateway on 127.0.0.1:4000) through the tunnel.
+	rules = append(rules, map[string]interface{}{
+		"ip_cidr": []string{
+			"127.0.0.0/8",
+			"10.0.0.0/8",
+			"172.16.0.0/12",
+			"192.168.0.0/16",
+		},
+		"outbound": "direct-out",
+	})
+
+	// Proxy process routing (v0.8.0+: aggregated from enabled ProxyGroups)
+	// In TUN mode, PROCESS-NAME captures ALL traffic from the process
+	// regardless of destination domain — this guarantees complete coverage
+	// for Claude/AI traffic including CDN/edge endpoints.
+	proxyProcs := cfg.Routing.ActiveProxyProcesses()
+	if len(proxyProcs) > 0 {
 		rules = append(rules, map[string]interface{}{
-			"process_name": cfg.Routing.ProxyProcesses,
+			"process_name": proxyProcs,
 			"outbound":     "vibe-private",
 		})
 	}
@@ -319,10 +346,11 @@ func buildRoute(cfg *UserConfig) SingboxRoute {
 		})
 	}
 
-	// Domain-based routing: proxy specific domains
-	if len(cfg.Routing.ProxyDomains) > 0 {
+	// Proxy domain routing (v0.8.0+: aggregated from enabled ProxyGroups)
+	proxyDomains := cfg.Routing.ActiveProxyDomains()
+	if len(proxyDomains) > 0 {
 		rules = append(rules, map[string]interface{}{
-			"domain_suffix": cfg.Routing.ProxyDomains,
+			"domain_suffix": proxyDomains,
 			"outbound":      "vibe-private",
 		})
 	}

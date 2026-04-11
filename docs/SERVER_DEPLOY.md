@@ -1,4 +1,4 @@
-# Vibe-Pairing v0.6.8 — Server Deployment Guide
+# Vibe-Pairing v0.7.2 — Server Deployment Guide
 
 This guide walks you through deploying a Vibe-Pairing Hysteria2 server node. Once deployed, clients can connect using the `vibe run` command or the GUI.
 
@@ -27,14 +27,14 @@ Open <https://ipinfo.io> in a browser and note your IP address.
 
 ## Step 1: Download Vibe CLI
 
-Download the latest release from [GitHub Releases v0.6.8](https://github.com/AlainChen/Vibe-Pairing/releases/tag/v0.6.8).
+Download the latest release from [GitHub Releases](https://github.com/AlainChen/Vibe-Pairing/releases/latest).
 
 **Windows:** Download `vibe-windows-amd64.exe` and `sing-box-windows-amd64.exe`. Place both in `C:\vibe\`.
 
 **Linux:**
 
 ```bash
-curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/download/v0.6.8/vibe-linux-amd64 \
+curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/latest/download/vibe-linux-amd64 \
   -o /usr/local/bin/vibe
 chmod +x /usr/local/bin/vibe
 ```
@@ -149,6 +149,19 @@ docker logs vibe-server -f   # if using Docker mode
 |---------|-------------|-----|
 | Connection timeout | UDP 443 blocked | Check OS firewall and router port forwarding |
 | Handshake fails | sing-box not running | `Get-Service VibePairing` or restart service |
-| Connected but disconnects immediately | Wrong password | Verify password matches client config |
+| Connected but disconnects immediately | Wrong password | Verify password matches client config (check `user:password` format) |
 | Client IP unchanged | Routing misconfigured | Check sing-box route config on server |
 | High latency | ISP QoS on UDP 443 | Try port 8443 or 50000 instead |
+| ISP blocks cross-border UDP | DPI filtering | Client: use `dialer-proxy` chain proxy via Clash |
+
+### Server Diagnostics (Windows Only)
+
+Run the diagnostic script on Windows servers to check all connectivity prerequisites:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File server\server-diag.ps1
+```
+
+This checks: Hysteria2 process, UDP 443 listening, Windows Firewall, network interfaces, public IP, NAT topology, and UDP self-test.
+
+> **Linux servers**: Use `ss -ulnp | grep 443` and `ufw status` to manually verify.

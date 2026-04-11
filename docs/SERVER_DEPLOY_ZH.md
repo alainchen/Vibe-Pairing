@@ -1,4 +1,4 @@
-# Vibe-Pairing v0.6.8 — 服务端部署指南
+# Vibe-Pairing v0.7.2 — 服务端部署指南
 
 本指南适用于搭建 Vibe-Pairing Hysteria2 服务节点。部署完成后，对端用户可通过 `vibe run` 命令或 GUI 连接至该节点。
 
@@ -27,14 +27,14 @@
 
 ## 第一步：下载 Vibe CLI
 
-从 [GitHub Releases v0.6.8](https://github.com/AlainChen/Vibe-Pairing/releases/tag/v0.6.8) 下载最新版本。
+从 [GitHub Releases（最新版）](https://github.com/AlainChen/Vibe-Pairing/releases/latest) 下载最新版本。
 
 **Windows：** 下载 `vibe-windows-amd64.exe` 和 `sing-box-windows-amd64.exe`，将两个文件放入 `C:\vibe\` 目录。
 
 **Linux：**
 
 ```bash
-curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/download/v0.6.8/vibe-linux-amd64 \
+curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/latest/download/vibe-linux-amd64 \
   -o /usr/local/bin/vibe
 chmod +x /usr/local/bin/vibe
 ```
@@ -149,6 +149,19 @@ docker logs vibe-server -f   # 使用 Docker 模式时
 |------|---------|---------|
 | 连接超时 | UDP 443 被拦截 | 检查防火墙和路由器端口映射 |
 | 握手失败 | sing-box 未运行 | 执行 `Get-Service VibePairing` 或重启服务 |
-| 连接后立刻断开 | 密码错误 | 确认密码与客户端配置一致 |
+| 连接后立刻断开 | 密码错误 | 确认密码与客户端配置一致（注意 `user:password` 格式） |
 | 客户端 IP 未变化 | 路由配置错误 | 检查服务端 sing-box 路由规则 |
 | 延迟高或不稳定 | 运营商对 UDP 443 限速 | 尝试改用 8443 或 50000 端口 |
+| 运营商封锁跨境 UDP | DPI 过滤 | 客户端使用 Clash 链式代理（`dialer-proxy`） |
+
+### 服务端诊断脚本（仅 Windows）
+
+在 Windows 服务器上运行诊断脚本，一键检查所有连接前提：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File server\server-diag.ps1
+```
+
+检查项目：Hysteria2 进程、UDP 443 监听、Windows 防火墙、网络接口、公网 IP、NAT 拓扑、UDP 自测试。
+
+> **注意：** 该脚本仅适用于 Windows 服务器。Linux 用户请使用 `ss -ulnp | grep 443` 和 `ufw status` 手动检查。

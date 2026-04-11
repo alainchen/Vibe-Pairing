@@ -6,24 +6,30 @@
 
 **Vibe-Pairing** — AI-native privacy tunnel built for Vibe Coding (Claude Code, Cursor, Windsurf).
 Routes traffic through a trusted friend's Hysteria2 node (QUIC/UDP).
-Architecture: `App → sing-box (TUN or SOCKS5 proxy) → Hysteria2 → Friend's Server → Internet`
 
-**Repo**: `github.com/AlainChen/Vibe-Pairing` | **Go** 1.26.1 | **Wails** v3 | **Latest**: v0.7.0 (2026-04-08)
+**Architecture (two modes):**
+1. **Clash Verge mode**: `App → Clash TUN → vibe-pairing group → Hy2 (dialer-proxy) → Friend's Server → Internet`
+2. **Standalone mode**: `App → sing-box (TUN or SOCKS5 proxy) → Hysteria2 → Friend's Server → Internet`
+
+**Repo**: `github.com/AlainChen/Vibe-Pairing` | **Go** 1.26.1 | **Wails** v3 | **Latest**: v0.7.2 (2026-04-11)
 
 ---
 
-## Current Status (v0.7.0)
+## Current Status (v0.7.2)
 
 ### ✅ Completed & Working
 
-- **CLI**: 13 commands including `vibe probe ai` (AI reachability test with `--both` comparison mode)
+- **CLI**: 14 commands including `vibe clash {inject|remove|status|generate}` for Clash integration
+- **Clash Verge Integration**: Auto-detect, inject/remove VP proxy/group/rules into per-subscription enhancement files
+- **Chain Proxy**: `dialer-proxy` routes Hy2 UDP through existing Clash proxy groups (bypasses ISP UDP blocking)
+- **Standalone Clash mode**: `vibe clash generate` creates a minimal Clash config for environments without Clash Verge
 - **GUI**: Wails v3 + Vue3, 6 pages, i18n (en/zh/ja), AI Services / General split connectivity test panel
-- **Config**: sing-box JSON + Clash/Mihomo YAML + Clash Merge mode
-- **Routing**: TUN **Rule mode** (`default_action: direct` + AI proxy_domains whitelist) — safe default, prevents full machine outage
+- **Config**: sing-box JSON + Clash/Mihomo YAML + Clash Verge enhancement files
+- **Routing**: TUN **Rule mode** (`default_action: direct` + AI proxy_domains whitelist) — safe default
 - **Proxy Mode (default in GUI)**: SOCKS5/HTTP on `127.0.0.1:7891`, no admin, safe for company networks
-- **TUN Mode**: System-wide with direct-first routing — only whitelisted domains (anthropic.com/claude.ai) go through tunnel
+- **TUN Mode**: System-wide with direct-first routing — only whitelisted domains go through tunnel
 - **CI**: GitHub Actions matrix (Win/Mac/Linux) — CLI nightly + GUI release on tag push
-- **Tests**: 60+ tests across 7 packages (all passing)
+- **Tests**: 70+ tests across 7 packages (all passing)
 
 ### ❌ Unimplemented / Known Issues
 
@@ -31,32 +37,27 @@ Architecture: `App → sing-box (TUN or SOCKS5 proxy) → Hysteria2 → Friend's
 |---------|--------|-------|
 | Kill Switch | ❌ | Returns `disabled` state, no real firewall rules |
 | TUN safe-restart | ❌ | If sing-box crashes with `strict_route`, routing stalls until reboot |
+| GUI Clash integration page | ⚠️ | Backend ready, frontend not yet wired |
 | Proxy DNS privacy | ⚠️ | fake-IP disabled in proxy mode (by design); ISP sees system DNS queries |
-| Anti-fingerprint browser | ⚠️ | Only Chrome launch flags, no canvas/WebGL spoofing |
-| `vibe fix-tz` | ⚠️ | Modifies system timezone globally; consider `TZ` env var injection |
-| E2E connection verified | ⚠️ | company UDP 443 confirmed QUIC-handshake passes; sustained stream reliability TBD |
 
 ---
 
 ## Environment Notes
 
-- **Work (公司)**: QUIC initial handshake on UDP 443 passes (`vibe health` succeeds). Sustained streams may be throttled by DPI. Try ports 8443/50000 if 443 is unstable.
-- **Home (家里)**: Clash Verge as L1 proxy → use **Clash Merge mode** to avoid TUN conflict
-- **Friend's server**: Windows PC or VPS — see `docs/SERVER_DEPLOY.md` (EN) / `docs/SERVER_DEPLOY_ZH.md` (ZH)
-- **Real config**: `~/.vibe-pairing/config.yaml` (gitignored) — server `119.230.198.188:443`
+- **Work (公司)**: Two options: (a) `vibe run --mode proxy` (sing-box SOCKS5); (b) `vibe clash generate` for a standalone Clash/Mihomo instance
+- **Home (家里)**: `vibe clash inject` into existing Clash Verge — chain proxy via `dialer-proxy` to bypass UDP blocking
+- **Friend's server**: Windows PC or VPS — see `docs/SERVER_DEPLOY.md`
+- **Real config**: `~/.vibe-pairing/config.yaml` (gitignored) — server/password in private config only
 
 ## Architecture Notes
 
+- **Chain Proxy pattern**: `dialer-proxy: "国外流量"` makes Hy2 's QUIC/UDP traffic go through an existing Clash proxy group first, bypassing ISP-level UDP filtering
+- **Per-subscription enhancement files**: Clash Verge uses UIDs (e.g., `p4KAj0JVaTip`) to map proxies/groups/rules YAML files per subscription. `Merge.yaml` is for global overrides; subscription-specific rules go in these enhancement files
 - **Never dual TUN**: Two TUN interfaces competing for default route doesn't work
 - **Proxy mode DNS**: fake-IP disabled by design in proxy mode — apps send domain names via SOCKS5
 - **sing-box is GPLv3** — NEVER import as Go package. External binary only.
 - **Dual go.mod**: CLI at root, GUI at `gui/vibe-pairing-gui/`
 - **i18n**: ALL user-visible strings in Vue files MUST use `$t()` — add keys to en/zh/ja JSON files
-- **Routing modes** (Clash terminology):
-  - `default_action: direct` + proxy_domains = **Rule mode** (whitelist)
-  - `default_action: proxy` = **Global mode** (100% tunnel)
-  - "Direct mode" in Clash = no proxy at all (not a config option here)
-- **Wails bindings**: Vue TS errors about missing exports are expected until `wails dev` or `wails build` regenerates bindings from Go structs
 
 ---
 
@@ -67,12 +68,18 @@ go test ./...                          # All tests
 go build -o vibe.exe ./cmd/vibe        # Build CLI
 cd gui/vibe-pairing-gui && wails3 dev  # GUI dev
 
+# Clash Verge integration
+vibe clash status                      # detect Clash Verge, show VP status
+vibe clash inject                      # inject VP into Clash Verge
+vibe clash remove                      # restore Clash Verge to pre-VP state
+vibe clash generate -o vibe-clash.yaml # standalone Clash config
+
 # Test AI service reachability
 vibe probe ai                          # direct
 vibe probe ai --via-tunnel             # via SOCKS5 :7891
 vibe probe ai --both                   # side-by-side comparison table
 
-# Test proxy connection
+# Test proxy connection (standalone mode)
 vibe run --config ~/.vibe-pairing/config.yaml --mode proxy
 # Then: curl -x socks5://127.0.0.1:7891 http://ip-api.com/json
 ```
@@ -81,9 +88,9 @@ vibe run --config ~/.vibe-pairing/config.yaml --mode proxy
 
 ```bash
 git add -A
-git commit -m "feat: v0.7.0 — vibe probe ai, AI Services test panel, Clash routing mode labels"
-git tag -a v0.7.0 -m "AI-native connectivity diagnostics"
-git push origin main && git push origin v0.7.0
+git commit -m "feat: v0.7.2 — Clash Verge integration, chain proxy"
+git tag -a v0.7.2 -m "Clash Verge auto-integration"
+git push origin main && git push origin v0.7.2
 # → CI builds CLI (5 platforms) + GUI (3 platforms)
 ```
 

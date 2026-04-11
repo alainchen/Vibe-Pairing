@@ -8,9 +8,84 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### TODO
 
 - Kill Switch: currently unimplemented (returns `disabled` state) — needs `netsh`/`iptables`/`pf` integration
-- Proxy mode DNS privacy: fake-IP disabled in proxy mode (by design); future work to route DNS via SOCKS5 remote resolve
-- `vibe fix-tz`: modifies system timezone (side effect); consider switching to `TZ` env var injection
-- Anti-fingerprint browser: currently only sets Chrome flags, not a deep fingerprint-resistant browser
+- Active health polling: no periodic heartbeat during Running state (sing-box handles QUIC reconnect internally)
+- TUN safe-restart: auto-restore routing table if sing-box crashes with `strict_route: true`
+- GUI Clash integration page: backend ready, frontend not yet wired
+
+---
+
+## [0.7.2] - 2026-04-11
+
+### Added
+
+- **Clash Verge auto-integration**: `vibe clash inject` auto-detects Clash Verge, injects VP proxy/group/rules into per-subscription enhancement files (proxies/groups/rules UIDs)
+- **`vibe clash status`**: Displays Clash Verge installation, active subscription, enhancement file paths, and VP injection state
+- **`vibe clash remove`**: Restores Clash Verge to pre-VP state from `.bak` backups
+- **`vibe clash generate`**: Creates a complete standalone Clash/Mihomo config for company environments without Clash Verge (SOCKS5+HTTP proxy with AI-only routing)
+- **Chain proxy (`dialer-proxy`)**: Routes Hysteria2 QUIC/UDP through existing Clash proxy groups to bypass ISP-level UDP filtering — critical discovery: direct cross-border UDP is blocked, but TCP-tunneled UDP works
+- **VP marker system**: `# Managed by Vibe-Pairing` comment marker in enhancement files to detect injection state
+- **ClashVergeInfo struct**: Holds detected installation paths, active subscription, enhancement file locations
+
+### Changed
+
+- **Per-subscription enhancement files**: Migrated from `Merge.yaml` global overrides to correct Clash Verge architecture (UID-based proxies/groups/rules YAML files)
+- **Password format**: Hysteria2 now supports `user:password` auth format for servers using userdb authentication
+- **BindInterface field**: `TUNConfig.BindInterface` for forcing outbound through specific NIC when coexisting with another TUN
+- **DialerProxy field**: `TUNConfig.DialerProxy` for chain proxy configuration in Clash config generation
+
+### Fixed
+
+- **Privacy leak**: Removed real server IP `119.230.x.x` from `handoff.md` (was tracked by git)
+- **Deleted `failed.log`**: 200KB debug log file removed from working directory
+
+### Docs
+
+- **handoff.md**: Complete rewrite — dual architecture (Clash Verge mode + standalone mode), updated commands, removed sensitive data
+- **TODO.md**: Updated milestones, marked Clash integration done, reorganized roadmap
+
+### Tests
+
+- 10 new tests: `TestGenerateProxiesEnhancement`, `TestGenerateGroupsEnhancement`, `TestGenerateRulesEnhancement`, `TestGenerateStandaloneClashConfig`, `TestClashVergeProfilesParsing`, `TestIsVPInjected`, `TestInjectAndRemoveVPConfig`, and more
+- 70+ tests across 7 packages, all PASS
+- CLI build verified with `clash` subcommands
+
+---
+
+## [0.7.1] - 2026-04-11
+
+### Added
+
+- **ProxyGroup system**: 3-tier hierarchical routing groups (Claude Only ⊂ AI Services ⊂ Global Services) with containment — each larger group is a superset of smaller ones
+- **`vibe groups` command**: List and display proxy group status, domain/process counts, active routing summary
+- **Dashboard IP Info card**: Country flag + IP/ISP/ASN/Location/Timezone/Coordinates (via ipinfo.io), matching Clash Verge's IP information panel
+- **OutboundInfo extended**: Added ASN, Region, Timezone, Loc fields to `probe.DetectOutbound()`
+- **ConnectionStatus extended**: Backend now passes ASN/Region/Timezone/Loc to frontend
+- **Localhost direct rule**: Private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) excluded from TUN process routing — prevents local services (LiteLLM, dev servers) from being tunneled
+- **Claude Desktop coverage**: `Claude.exe` (Electron) added to process routing rules
+- **Cursor IDE coverage**: `Cursor.exe`/`cursor` added to process routing rules
+- **Chain Proxy guide**: README EN/ZH now include "Chain Proxy with Clash Verge" section
+
+### Changed
+
+- **Clash output simplified**: Removed sub-group hierarchy (vibe-claude-only, vibe-ai-services); all domains/processes routed via single flat `vibe-pairing` group for chain proxy compatibility
+- **Dashboard redesign**: 2-column grid layout, compact connection card, mode badge, quick probe (Claude/GitHub/Google), always-visible traffic chart, activity log
+- **Renamed `海外常用` → `Global Services`**: No Chinese in code, configs, or CLI output
+- **Pre-flight check flow corrected**: `vibe check` now documented as post-connection step (not pre-connection), since it verifies exit IP and DNS leak through active tunnel
+- **GUI version**: Updated from v0.6.x to v0.7.x in README descriptions
+
+### Docs
+
+- **AGENTS.md complete rewrite**: ProxyGroup system, Claude client coverage matrix, routing rule order, tunnel lifecycle, updated Known Issues
+- **TODO.md rewrite**: Reflects v0.7.1 state with correct milestones
+- **`.gitignore`**: Added `*.log` pattern
+
+### Tests
+
+- All 41 config tests pass
+- Full test suite: 7 packages, all PASS (config, dns, probe, runtime, security, server)
+- CLI build verified: `go build -o vibe.exe ./cmd/vibe`
+- All CLI commands functional: `generate`, `groups`, `health`, `link`, `version`
+
 
 ---
 

@@ -56,6 +56,7 @@ graph LR
 | 命令 | 说明 |
 | --- | --- |
 | `vibe generate` | 生成 sing-box / Clash 配置 |
+| `vibe groups` | 查看代理组（Claude Only / AI Services / Global Services） |
 | `vibe probe` | 检测 MTU 和出口 IP |
 | `vibe probe ai` | 测试 AI 服务连通性（直连 vs 隧道对比）|
 | `vibe check` | 预检安全审计 (IP/DNS/WebRTC/时区/IPv6) |
@@ -84,14 +85,14 @@ Vibe-Pairing Pre-flight Check
 Result: [PASS] Ready
 ```
 
-### 桌面 GUI (v0.6.x)
+### 桌面 GUI (v0.7.x)
 
 基于 Wails v3 + Vue3 的跨平台桌面原生客户端：
 
-- **告别模拟数据**: 5 个页面 100% 真实接入 Go 后端 IPC。
+- **实时仪表板**: 连接状态、IP 信息（ISP/ASN/时区）、流量图、快速连通性测试。
 - **无感静默后台**: 修复了所有命令行弹窗，纯净的后台执行体验。
 - **配置**: 服务器设置，支持 VibeLink 一键导入/导出。
-- **安全与监控**: 实时 SVG 流量图，融合系统级原生 Kill Switch。
+- **代理组**: Claude Only / AI Services / Global Services 路由组切换。
 
 ## 快速开始
 
@@ -117,10 +118,7 @@ vibe server deploy --port 443 --password "你设定的密码"
 # 编辑配置，填入服务端提供的连接信息
 cp configs/example.yaml my-config.yaml
 
-# 安全预检
-vibe check
-
-# 选择隧道模式：
+# 选择隧道模式并启动：
 
 # TUN 模式（全局代理，需管理员权限，DNS + IPv6 全保护）
 vibe run --config my-config.yaml
@@ -128,6 +126,9 @@ vibe run --config my-config.yaml
 # 代理模式（SOCKS5+HTTP，无需管理员，适合公司网络）
 vibe run --config my-config.yaml --mode proxy
 # 然后在终端或 AI IDE 中设置: HTTPS_PROXY=socks5://127.0.0.1:7891
+
+# 连接成功后，运行安全预检（验证出口 IP、DNS 泄漏、时区等）
+vibe check
 ```
 
 ### 模式安全对比
@@ -150,16 +151,38 @@ vibe run --config my-config.yaml --mode proxy
 export HTTPS_PROXY=socks5://127.0.0.1:7891
 export HTTP_PROXY=socks5://127.0.0.1:7891
 
-# 3. 验证 AI 服务是否可通过隧道访问
+# 3. 安全预检（验证出口 IP 是住宅 IP、DNS 无泄漏）
+vibe check
+
+# 4. 验证 AI 服务是否可通过隧道访问
 vibe probe ai --both
 # 输出直连 vs 隧道的对比表格，包含：
 #   Claude (Anthropic)、ChatGPT (OpenAI)、Gemini、Cursor AI、GitHub Copilot
 
-# 4. 启动 Claude Code（自动使用 HTTPS_PROXY）
+# 5. 启动 Claude Code（自动使用 HTTPS_PROXY）
 claude
 ```
 
-> **为什么默认只代理 Anthropic/Claude？** 大多数环境中 OpenAI/Gemini/Cursor 可以直连，只有 Anthropic 在部分地区被封锁。默认 `proxy_domains` 仅包含 `anthropic.com` + `claude.ai`。如需代理其他服务，在 GUI 配置页或 `example.yaml` 中自行添加。
+> **为什么默认只代理 Anthropic/Claude？** 大多数环境中 OpenAI/Gemini/Cursor 可以直连，只有 Anthropic 在部分地区被封锁。默认 `proxy_groups` 启用 Claude Only + AI Services。通过 `vibe groups` 或 GUI 切换组。
+
+### 链式代理：家里 + Clash Verge
+
+如果你在家已经使用 Clash Verge / Mihomo，VP 可以生成 Clash 配置片段，通过你的 Hy2 节点链式代理：
+
+```bash
+# 生成 Clash 片段（单组 vibe-pairing + AI 域名规则）
+vibe generate --config my-config.yaml --format clash
+
+# 或直接合并到你的 Clash Verge 配置
+vibe generate --config my-config.yaml -f clash --merge ~/.config/clash/config.yaml
+```
+
+生成的片段包含：
+- `vibe-private-node` 代理（Hysteria2）
+- `vibe-pairing` 选择器组
+- Claude/AI 服务域名规则 → `vibe-pairing`
+
+> **注意**: Mihomo 原生支持 Hysteria2，不需要额外的 TUN 层。Clash Verge 负责系统代理/虚拟网卡，VP 只提供 Hy2 节点保证 IP 稳定性。
 
 
 ## 技术栈
