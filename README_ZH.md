@@ -23,7 +23,7 @@ graph LR
     end
 
     subgraph L1["L1: 透明网关"]
-        GW["Clash Verge / 直连"]
+        GW["Clash/Mihomo / 直连"]
     end
 
     subgraph L2["L2: 私有节点"]
@@ -165,15 +165,15 @@ claude
 
 > **为什么默认只代理 Anthropic/Claude？** 大多数环境中 OpenAI/Gemini/Cursor 可以直连，只有 Anthropic 在部分地区被封锁。默认 `proxy_groups` 启用 Claude Only + AI Services。通过 `vibe groups` 或 GUI 切换组。
 
-### 链式代理：配合 Clash Verge 使用
+### 链式代理：配合 Clash/Mihomo 使用
 
-如果你已经使用 Clash Verge / Mihomo，VP 可以生成 Clash 配置片段，通过你的 Hy2 节点链式代理：
+如果你已经使用 Clash/Mihomo 客户端，VP 可以生成 Clash 配置片段，通过你的 Hy2 节点链式代理：
 
 ```bash
 # 生成 Clash 片段（单组 vibe-pairing + AI 域名规则）
 vibe generate --config my-config.yaml --format clash
 
-# 或直接合并到你的 Clash Verge 配置
+# 或直接合并到你的 Clash 配置
 vibe generate --config my-config.yaml -f clash --merge ~/.config/clash/config.yaml
 ```
 
@@ -182,7 +182,7 @@ vibe generate --config my-config.yaml -f clash --merge ~/.config/clash/config.ya
 - `vibe-pairing` 选择器组
 - Claude/AI 服务域名规则 → `vibe-pairing`
 
-> **注意**: Mihomo 原生支持 Hysteria2，不需要额外的 TUN 层。Clash Verge 负责系统代理/虚拟网卡，VP 只提供 Hy2 节点保证 IP 稳定性。
+> **注意**: Mihomo 原生支持 Hysteria2，不需要额外的 TUN 层。你的 Clash 客户端负责系统代理/虚拟网卡，VP 只提供 Hy2 节点保证 IP 稳定性。
 
 
 ## 技术栈
