@@ -38,9 +38,10 @@ type OutboundInfo struct {
 }
 
 var ipCheckURLs = []string{
-	"https://api.ipify.org?format=json",
-	"https://ifconfig.me/all.json",
+	// ipinfo.io gives the richest response (IP, country, org/ASN, city, region, timezone, loc)
 	"https://ipinfo.io/json",
+	"https://ifconfig.me/all.json",
+	"https://api.ipify.org?format=json",
 }
 
 // DetectOutbound detects the current outbound IP and network information.
@@ -49,81 +50,103 @@ func DetectOutbound() (*OutboundInfo, error) {
 		Timeout: 10 * time.Second,
 	}
 
+	info, err := fetchOutboundInfo(client, ipCheckURLs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to detect outbound IP: %w", err)
+	}
+
+	info.LocalIP = detectLocalIP()
+	info.IsGateway = detectGatewayHeuristic(info.IP, info.Org)
+	return info, nil
+}
+
+// fetchOutboundInfo queries candidate IP info endpoints in order and returns
+// the first valid parsed OutboundInfo.
+func fetchOutboundInfo(client *http.Client, urls []string) (*OutboundInfo, error) {
+	var lastErr error
+
+	for _, checkURL := range urls {
+		info, err := queryIPInfoURL(client, checkURL)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if info.IP != "" {
+			return info, nil
+		}
+	}
+
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no IP returned by any endpoint")
+	}
+	return nil, lastErr
+}
+
+func queryIPInfoURL(client *http.Client, checkURL string) (*OutboundInfo, error) {
+	resp, err := client.Get(checkURL)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d from %s", resp.StatusCode, checkURL)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+
+	return parseOutboundResponse(body)
+}
+
+func parseOutboundResponse(body []byte) (*OutboundInfo, error) {
 	var info OutboundInfo
 
-	// Try each URL until one works
-	var lastErr error
-	for _, url := range ipCheckURLs {
-		resp, err := client.Get(url)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		defer resp.Body.Close()
-
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-
-		var result map[string]interface{}
-		if err := json.Unmarshal(body, &result); err != nil {
-			// Some services return plain text IP
-			ip := strings.TrimSpace(string(body))
-			if net.ParseIP(ip) != nil {
-				info.IP = ip
-				break
-			}
-			lastErr = err
-			continue
-		}
-
-		// Parse JSON response (different services use different field names)
-		if ip, ok := result["ip"].(string); ok {
+	var result map[string]interface{}
+	if err := json.Unmarshal(body, &result); err != nil {
+		// Some services return plain text IP
+		ip := strings.TrimSpace(string(body))
+		if net.ParseIP(ip) != nil {
 			info.IP = ip
+			return &info, nil
 		}
-		if country, ok := result["country"].(string); ok {
-			info.Country = country
-		}
-		if org, ok := result["org"].(string); ok {
-			info.Org = org
-		}
-		if city, ok := result["city"].(string); ok {
-			info.City = city
-		}
-		if region, ok := result["region"].(string); ok {
-			info.Region = region
-		}
-		if tz, ok := result["timezone"].(string); ok {
-			info.Timezone = tz
-		}
-		if loc, ok := result["loc"].(string); ok {
-			info.Loc = loc
-		}
+		return nil, err
+	}
+
+	// Parse JSON response (different services use different field names)
+	if ip, ok := result["ip"].(string); ok {
+		info.IP = ip
+	} else if ip, ok := result["ip_addr"].(string); ok {
+		info.IP = ip
+	}
+	if country, ok := result["country"].(string); ok {
+		info.Country = country
+	}
+	if org, ok := result["org"].(string); ok {
+		info.Org = org
 		// ipinfo.io: org field often has ASN prefix like "AS906 DMIT"
-		if org, ok := result["org"].(string); ok && strings.HasPrefix(org, "AS") {
+		if strings.HasPrefix(org, "AS") {
 			parts := strings.SplitN(org, " ", 2)
 			info.ASN = parts[0]
 			if len(parts) > 1 {
 				info.Org = parts[1]
 			}
 		}
-
-		if info.IP != "" {
-			break
-		}
 	}
-
-	if info.IP == "" {
-		return nil, fmt.Errorf("failed to detect outbound IP: %w", lastErr)
+	if city, ok := result["city"].(string); ok {
+		info.City = city
 	}
-
-	// Detect local IP
-	info.LocalIP = detectLocalIP()
-
-	// Heuristic: check if the IP looks like a corporate gateway
-	info.IsGateway = detectGatewayHeuristic(info.IP, info.Org)
+	if region, ok := result["region"].(string); ok {
+		info.Region = region
+	}
+	if tz, ok := result["timezone"].(string); ok {
+		info.Timezone = tz
+	}
+	if loc, ok := result["loc"].(string); ok {
+		info.Loc = loc
+	}
 
 	return &info, nil
 }
@@ -184,73 +207,16 @@ func DetectOutboundViaProxy(proxyAddr string) (*OutboundInfo, error) {
 		Timeout:   15 * time.Second,
 	}
 
-	var info OutboundInfo
-	var lastErr error
-
-	// ipinfo.io gives the richest response (country, org, city)
 	checkURLs := []string{
 		"https://ipinfo.io/json",
 		"https://api.ipify.org?format=json",
 	}
 
-	for _, checkURL := range checkURLs {
-		resp, err := client.Get(checkURL)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		defer resp.Body.Close()
-
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-
-		var result map[string]interface{}
-		if err := json.Unmarshal(body, &result); err != nil {
-			lastErr = err
-			continue
-		}
-
-		if ip, ok := result["ip"].(string); ok {
-			info.IP = ip
-		}
-		if country, ok := result["country"].(string); ok {
-			info.Country = country
-		}
-		if org, ok := result["org"].(string); ok {
-			info.Org = org
-		}
-		if city, ok := result["city"].(string); ok {
-			info.City = city
-		}
-		if region, ok := result["region"].(string); ok {
-			info.Region = region
-		}
-		if tz, ok := result["timezone"].(string); ok {
-			info.Timezone = tz
-		}
-		if loc, ok := result["loc"].(string); ok {
-			info.Loc = loc
-		}
-		if org, ok := result["org"].(string); ok && strings.HasPrefix(org, "AS") {
-			parts := strings.SplitN(org, " ", 2)
-			info.ASN = parts[0]
-			if len(parts) > 1 {
-				info.Org = parts[1]
-			}
-		}
-
-		if info.IP != "" {
-			break
-		}
-	}
-
-	if info.IP == "" {
-		return nil, fmt.Errorf("failed to detect exit IP via proxy %s: %w", proxyAddr, lastErr)
+	info, err := fetchOutboundInfo(client, checkURLs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to detect exit IP via proxy %s: %w", proxyAddr, err)
 	}
 
 	info.IsGateway = detectGatewayHeuristic(info.IP, info.Org)
-	return &info, nil
+	return info, nil
 }

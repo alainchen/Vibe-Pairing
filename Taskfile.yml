@@ -61,5 +61,6 @@ tasks:
   privacy:audit:
     summary: Check for any sensitive data leaks in tracked files
     cmds:
-      - cmd: git grep -n "119.230.198" -- ":(exclude)*.log" || echo "CLEAN - no real IPs"
-      - cmd: git grep -n "CFBWI\|zYOV3\|alain:" -- ":(exclude)*.log" || echo "CLEAN - no passwords"
+      - cmd: git grep -En "password[\"']?\s*[:=]\s*[\"'][^\"'<{]{12,}" -- ":(exclude)*_test.go" ":(exclude)*.log" ":(exclude)configs/example.yaml" || echo "CLEAN - no hardcoded passwords"
+      - cmd: git grep -En "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY" -- ":(exclude)*_test.go" ":(exclude)*.log" || echo "CLEAN - no private keys"
+      - cmd: 'test ! -f .privacy-patterns || git grep -n -f .privacy-patterns -- ":(exclude)*.log" ":(exclude).privacy-patterns" || echo "CLEAN - no local patterns matched"'

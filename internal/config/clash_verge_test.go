@@ -332,3 +332,137 @@ func TestInjectAndRemoveVPConfig(t *testing.T) {
 		t.Errorf("proxies not restored, got: %s", string(data))
 	}
 }
+
+func TestInjectVPConfig_YAMLSpecialCharsAndIdempotentMerge(t *testing.T) {
+	tmpDir := t.TempDir()
+	proxiesFile := filepath.Join(tmpDir, "px.yaml")
+	groupsFile := filepath.Join(tmpDir, "gp.yaml")
+	rulesFile := filepath.Join(tmpDir, "ru.yaml")
+
+	origProxies := "prepend:\n  - name: my-custom-node\n    type: ss\n    server: 198.51.100.1\n    port: 8388\nappend: []\ndelete:\n  - dead-node\n"
+	origGroups := "prepend:\n  - name: my-custom-group\n    type: select\n    proxies:\n      - DIRECT\nappend: []\ndelete: []\n"
+	origRules := "prepend:\n  - DOMAIN-SUFFIX,internal.corp,DIRECT\nappend:\n  - DOMAIN-SUFFIX,extra.example,DIRECT\ndelete: []\n"
+
+	os.WriteFile(proxiesFile, []byte(origProxies), 0644)
+	os.WriteFile(groupsFile, []byte(origGroups), 0644)
+	os.WriteFile(rulesFile, []byte(origRules), 0644)
+
+	info := &ClashVergeInfo{
+		Installed:   true,
+		ProxiesFile: proxiesFile,
+		GroupsFile:  groupsFile,
+		RulesFile:   rulesFile,
+	}
+
+	specialPwd := `p@ss:word #1 "quoted" 'single' {braces}`
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "203.0.113.50",
+			Port:     443,
+			Password: specialPwd,
+			SNI:      "www.microsoft.com",
+			Insecure: true,
+		},
+		TUN: TUNConfig{
+			DialerProxy: `Global "Proxy"`,
+		},
+		Routing: RoutingConfig{
+			ProxyGroups: []ProxyGroup{
+				{Name: "Claude", Enabled: true, Domains: []string{"anthropic.com"}},
+			},
+		},
+	}
+
+	// First inject
+	if err := InjectVPConfig(info, cfg); err != nil {
+		t.Fatalf("first inject failed: %v", err)
+	}
+
+	// Re-inject with updated password — must NOT overwrite original .bak or duplicate VP entries
+	cfg.PrivateNode.Password = `second:pass #2`
+	if err := InjectVPConfig(info, cfg); err != nil {
+		t.Fatalf("second inject failed: %v", err)
+	}
+
+	// Verify proxies YAML parses cleanly, preserves user's custom proxy and delete list, and has only 1 VP node
+	pxBytes, err := os.ReadFile(proxiesFile)
+	if err != nil {
+		t.Fatalf("read proxies: %v", err)
+	}
+	var pxEnh ClashVergeEnhancement
+	if err := yaml.Unmarshal(pxBytes, &pxEnh); err != nil {
+		t.Fatalf("proxies YAML invalid: %v\ncontent:\n%s", err, string(pxBytes))
+	}
+	if len(pxEnh.Prepend) != 2 {
+		t.Fatalf("expected 2 prepend proxies (VP + custom), got %d: %#v", len(pxEnh.Prepend), pxEnh.Prepend)
+	}
+	vpProxy := pxEnh.Prepend[0].(map[string]interface{})
+	if vpProxy["password"] != `second:pass #2` {
+		t.Errorf("password mismatch: got %q", vpProxy["password"])
+	}
+	if vpProxy["dialer-proxy"] != `Global "Proxy"` {
+		t.Errorf("dialer-proxy mismatch: got %q", vpProxy["dialer-proxy"])
+	}
+	if mapEntryName(pxEnh.Prepend[1]) != "my-custom-node" {
+		t.Errorf("user custom proxy lost: %#v", pxEnh.Prepend[1])
+	}
+	if len(pxEnh.Delete) != 1 || pxEnh.Delete[0] != "dead-node" {
+		t.Errorf("user delete list lost: %#v", pxEnh.Delete)
+	}
+
+	// Verify rules YAML preserves user's custom rules and append section
+	ruBytes, _ := os.ReadFile(rulesFile)
+	var ruEnh ClashVergeEnhancement
+	if err := yaml.Unmarshal(ruBytes, &ruEnh); err != nil {
+		t.Fatalf("rules YAML invalid: %v", err)
+	}
+	if len(ruEnh.Prepend) != 2 {
+		t.Fatalf("expected 2 prepend rules (VP + custom), got %d: %#v", len(ruEnh.Prepend), ruEnh.Prepend)
+	}
+	if len(ruEnh.Append) != 1 || ruEnh.Append[0] != "DOMAIN-SUFFIX,extra.example,DIRECT" {
+		t.Errorf("user append rules lost: %#v", ruEnh.Append)
+	}
+
+	// Verify RemoveVPConfig restores the ORIGINAL pre-first-inject file (not the first-inject VP file)
+	if err := RemoveVPConfig(info); err != nil {
+		t.Fatalf("remove failed: %v", err)
+	}
+	restoredPx, _ := os.ReadFile(proxiesFile)
+	if string(restoredPx) != origProxies {
+		t.Errorf("original backup was corrupted on re-inject!\nwant:\n%s\ngot:\n%s", origProxies, string(restoredPx))
+	}
+}
+
+func TestGenerateStandaloneClashConfig_SpecialPasswordValidYAML(t *testing.T) {
+	specialPwd := `abc:def #comment "quote" {x: 1}`
+	cfg := &UserConfig{
+		PrivateNode: VideLink{
+			Server:   "203.0.113.50",
+			Port:     443,
+			Password: specialPwd,
+			Protocol: "hysteria2",
+			SNI:      "www.microsoft.com",
+			Insecure: true,
+		},
+		Routing: RoutingConfig{
+			ProxyGroups: []ProxyGroup{
+				{Name: "Claude", Enabled: true, Domains: []string{"anthropic.com"}},
+			},
+		},
+	}
+
+	data, err := GenerateStandaloneClashConfig(cfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var parsed map[string]interface{}
+	if err := yaml.Unmarshal(data, &parsed); err != nil {
+		t.Fatalf("standalone YAML invalid: %v\n%s", err, string(data))
+	}
+	proxies := parsed["proxies"].([]interface{})
+	first := proxies[0].(map[string]interface{})
+	if first["password"] != specialPwd {
+		t.Errorf("password round-trip failed: want %q, got %q", specialPwd, first["password"])
+	}
+}

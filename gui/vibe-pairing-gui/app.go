@@ -9,7 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -22,11 +24,26 @@ import (
 	"github.com/alainchen/vibe-pairing/internal/security"
 )
 
+const outboundCacheTTL = 30 * time.Second
+
 // App is the Wails v3 service binding.
 // All exported methods are auto-exposed to the Vue frontend.
 type App struct {
 	tunnel   *runtime.Tunnel
 	wailsApp *application.App
+
+	outboundMu     sync.Mutex
+	cachedOutbound *probe.OutboundInfo
+	cachedAt       time.Time
+	cachedPID      int
+}
+
+func (a *App) invalidateOutboundCache() {
+	a.outboundMu.Lock()
+	a.cachedOutbound = nil
+	a.cachedAt = time.Time{}
+	a.cachedPID = 0
+	a.outboundMu.Unlock()
 }
 
 // SetWailsApp injects the main application pointer so the service can emit events.
@@ -41,6 +58,7 @@ func NewApp() *App {
 	}
 
 	a.tunnel.OnStateChange = func(old, new runtime.TunnelState) {
+		a.invalidateOutboundCache()
 		go func() {
 			status := a.GetConnectionStatus()
 			if a.wailsApp != nil {
@@ -81,14 +99,46 @@ func (a *App) GetConnectionStatus() ConnectionStatus {
 	// 1. Check if the local tunnel indicates it is running
 	status := a.tunnel.Status()
 	if status.State != runtime.TunnelRunning {
+		a.invalidateOutboundCache()
 		return ConnectionStatus{Connected: false}
 	}
 
-	// 2. Fetch the outbound IP via probe to get proxy geo-info
-	info, err := probe.DetectOutbound()
-	if err != nil {
-		return ConnectionStatus{Connected: true, IP: "--", ISP: "--", Country: "--", City: "--"}
+	// 2. Return cached outbound info if fresh for the current tunnel PID
+	a.outboundMu.Lock()
+	var info *probe.OutboundInfo
+	if a.cachedOutbound != nil && a.cachedPID == status.PID && time.Since(a.cachedAt) < outboundCacheTTL {
+		copied := *a.cachedOutbound
+		info = &copied
 	}
+	a.outboundMu.Unlock()
+
+	if info == nil {
+		var err error
+		if a.tunnel.Mode() == "proxy" {
+			proxyAddr := net.JoinHostPort("127.0.0.1", strconv.Itoa(a.tunnel.ListenPort()))
+			info, err = probe.DetectOutboundViaProxy(proxyAddr)
+		} else {
+			info, err = probe.DetectOutbound()
+		}
+		if err != nil {
+			return ConnectionStatus{
+				Connected: true,
+				IP:        "--",
+				ISP:       "--",
+				Country:   "--",
+				City:      "--",
+				Uptime:    status.Uptime,
+				PID:       status.PID,
+			}
+		}
+		a.outboundMu.Lock()
+		copied := *info
+		a.cachedOutbound = &copied
+		a.cachedAt = time.Now()
+		a.cachedPID = status.PID
+		a.outboundMu.Unlock()
+	}
+
 	return ConnectionStatus{
 		Connected: true,
 		IP:        info.IP,
@@ -106,6 +156,7 @@ func (a *App) GetConnectionStatus() ConnectionStatus {
 
 // StartTunnel starts the sing-box tunnel and returns an empty string on success, or an error message on failure.
 func (a *App) StartTunnel(server string, port int, password string) string {
+	a.invalidateOutboundCache()
 	// Load full config from disk to get mode and other settings
 	home, _ := os.UserHomeDir()
 	cfgPath := filepath.Join(home, ".vibe-pairing", "config.yaml")
@@ -137,6 +188,7 @@ func (a *App) StartTunnel(server string, port int, password string) string {
 
 // StopTunnel shuts down the tunnel.
 func (a *App) StopTunnel() string {
+	a.invalidateOutboundCache()
 	err := a.tunnel.Stop()
 	if err != nil {
 		return err.Error()
@@ -677,7 +729,7 @@ func (a *App) RunDiagnostics(server string, port int, sni string) []DiagnosticRe
 	// 3. Server reachability (TCP)
 	if server != "" {
 		start = time.Now()
-		addr := fmt.Sprintf("%s:%d", server, port)
+		addr := net.JoinHostPort(server, strconv.Itoa(port))
 		conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 		if err != nil {
 			results = append(results, DiagnosticResult{
@@ -745,7 +797,7 @@ func (a *App) RunDiagnostics(server string, port int, sni string) []DiagnosticRe
 
 // PingHost measures TCP latency to a host:port.
 func (a *App) PingHost(host string, port int) DiagnosticResult {
-	addr := fmt.Sprintf("%s:%d", host, port)
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
 	start := time.Now()
 	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {
