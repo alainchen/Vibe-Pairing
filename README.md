@@ -2,254 +2,251 @@
 
 English | [中文](README_ZH.md)
 
-> **Built for Vibe Coding.** Route your AI IDE (Claude Code, Cursor, Windsurf) through a trusted friend's residential node — bypassing geo-blocks and corporate IP-based rate limits. Layer a private residential proxy (L2) on top of an existing transparent gateway (L1) with zero-leak protection.
+> **Built for Vibe Coding.** An AI-developer network companion for routing, verifying, and protecting AI coding traffic (Claude Code, Cursor, Antigravity, Gemini, ChatGPT, Grok) through clean residential exit IPs — with Clash/Mihomo relay-matrix diagnostics, multi-exit anti-risk audits, and standalone `sing-box` tunneling.
 
+---
 
 ## Overview
 
-Vibe-Pairing solves a specific problem: when you already have a transparent outbound gateway (L1), but need to nest a private residential IP node (L2) on top for services with strict IP reputation checks (ASN type, DNS consistency, device fingerprinting).
+Modern AI platforms and coding agents enforce strict IP reputation and consistency checks (ASN type, OAuth login vs. API exit IP alignment, Cloudflare Turnstile consistency, IPv6/DNS leak detection).
+
+Vibe-Pairing supports **two complementary workflows**:
+
+1. **Clash / Mihomo Companion Mode (Recommended)** — Works alongside your existing Clash Verge Rev / Mihomo setup (including multi-relay VLESS-Reality / AnyTLS / Hysteria2 + residential backhaul / dual-exit architectures):
+   - Auto-discovers Clash Verge Rev's `mixed-port` and Mihomo controller (Windows Named Pipe, Unix Domain Socket, or TCP).
+   - Probes every relay × protocol path (`vibe probe matrix`) and diagnoses backhaul outages vs. ISP protocol throttling.
+   - Verifies live exit IP consistency across AI + Cloudflare + OAuth domains (`vibe probe audit`).
+   - Optionally injects/removes a Hysteria2 node and routing rules idempotently (`vibe clash inject/remove`).
+2. **Standalone `sing-box` Tunnel Mode** — For machines without Clash/Mihomo:
+   - Generates `sing-box` JSON configs and manages the `sing-box` subprocess in **Proxy mode** (`127.0.0.1:7891`, no admin required) or **TUN mode** (system-wide, direct-first routing).
+
+---
 
 ## Architecture
 
 ```mermaid
 graph LR
     subgraph Client["Client Machine"]
-        App["App / Browser / AI IDE"]
-        TUN["TUN Interface (vibe-tun)"]
-        SOCKS["SOCKS5+HTTP Proxy (:7891)"]
-        SB["sing-box Engine"]
-        KS["Kill Switch FSM"]
-        Audit["5-Dim Security Audit"]
+        IDE["AI IDEs & Agents<br/>(Claude Code / Cursor / Antigravity)"]
+        VP["Vibe-Pairing CLI / GUI<br/>(Matrix Probe · Exit Audit · Config Gen)"]
+        Clash["Clash Verge Rev / Mihomo<br/>(Dual-Exit / Multi-Protocol)"]
+        SB["sing-box (Standalone)<br/>(TUN or SOCKS5 :7891)"]
     end
 
-    subgraph L1["L1: Gateway"]
-        GW["Transparent Gateway (Direct)"]
+    subgraph Relays["Transport / Relay Layer"]
+        Relay["Multi-Protocol Relays<br/>(VLESS-Reality / AnyTLS / Hysteria2)"]
     end
 
-    subgraph L2["L2: Private Node"]
-        HY2["Hysteria2 (QUIC/UDP)"]
-        RES["Residential IP Exit"]
+    subgraph Exits["Exit Layer"]
+        Res["Residential ISP Exit<br/>(AI + OAuth + Cloudflare)"]
+        Fast["Relay Direct-Out<br/>(Streaming / GitHub / General)"]
     end
 
-    App -->|"TUN mode"| TUN --> SB
-    App -->|"Proxy mode"| SOCKS --> SB
-    SB -->|"detour (UDP)"| HY2
-    HY2 -->|"via L1"| GW
-    GW --> RES
-    RES -->|"Clean IP"| Internet["Internet"]
-    KS -.->|"monitor"| SB
-    Audit -.->|"verify"| Internet
+    IDE -->|"Companion mode"| Clash
+    IDE -->|"Standalone mode"| SB
+    VP -.->|"IPC Pipe / Socket / TCP"| Clash
+    VP -.->|"Lifecycle & OS Job Object"| SB
+    Clash --> Relay
+    SB --> Relay
+    Relay -->|"AI & OAuth"| Res --> Internet["Internet"]
+    Relay -->|"General traffic"| Fast --> Internet
 ```
 
-**Traffic Flow**: `App → TUN/Proxy → Hysteria2 (L2) --detour→ Direct (L1) → Internet`
+---
 
-- **L1 Layer (Transport)**: Existing transparent gateway (datacenter exit)
-- **L2 Layer (Private)**: Remote private node (Hysteria2 over QUIC/UDP)
-- **Dual Inbound**: TUN mode (system-wide, requires admin) or Proxy mode (SOCKS5+HTTP on localhost, no admin)
-- **Core Constraint**: Inner layer forced UDP to prevent TCP-in-TCP retransmission storms
-- **Kill Switch**: FSM auto-blocks all traffic if tunnel drops (Windows netsh / Linux iptables / macOS pf)
+## Key Features
 
-## Features
+### 1. Relay × Protocol Matrix Probe (`vibe probe matrix`)
+Connects directly to your running Mihomo core (auto-detecting Clash Verge Rev's Named Pipe on Windows, Unix socket on macOS/Linux, or TCP controller) and tests every leaf proxy path concurrently:
+- Shows live latency bars, active (`★`) selection, protocol type (`VLESS`, `AnyTLS`, `Hysteria2`, etc.), and per-group health (`OK` / `DEGRADED` / `DOWN`).
+- **Automated failure diagnosis**:
+  - Dedicated residential/AI group all down while general relay groups are healthy → flags upstream residential exit / backhaul tunnel (e.g., WireGuard) outage.
+  - One protocol fails across all nodes while others pass → flags ISP QoS/DPI throttling on that protocol.
+  - Active node unreachable while backups are healthy → recommends switching or re-running `url-test`.
 
-### Dual-Mode Config Generation
+### 2. Multi-Exit Consistency & Anti-Risk Audit (`vibe probe audit`)
+Verifies end-to-end that your AI traffic is safe against IP drift and hosting-ASN bans:
+- **Live Exit IP Proof (`/cdn-cgi/trace`)**: Zero-auth, zero-ban-risk live check against `claude.ai`, `challenges.cloudflare.com`, `chatgpt.com`, `grok.com`, and `perplexity.ai` — proves the exact exit IP, Cloudflare colo, and country seen by each service.
+- **Non-Cloudflare AI Reachability**: Concurrent HTTPS probes for `cursor.com`, `antigravity.google`, `gemini.google.com`, `aistudio.google.com`, `generativelanguage.googleapis.com`, and `x.ai`.
+- **Residential ISP & Dual-Exit Separation**: Queries ASN/ISP metadata for the observed AI exit IP and compares it against the fallback/general exit IP to confirm residential quality and dual-exit decoupling.
+- **OAuth & AI Route Alignment**: Inspects Mihomo's live rule table and active group selections to verify that AI domains and OAuth/anti-bot domains (`accounts.google.com`, `oauth2.googleapis.com`, `challenges.cloudflare.com`, `auth0.com`, `clerk.com`) converge on the exact same leaf node.
+- **IPv6 Leak Check**: Confirms direct IPv6 traffic is blocked.
 
-| Mode | Command | Output |
-| --- | --- | --- |
-| sing-box | `vibe generate -c config.yaml` | sing-box JSON with detour chain |
-| Clash | `vibe generate -c config.yaml -f clash` | Clash/Mihomo YAML snippet |
-| Clash Merge | `vibe generate -f clash -m existing.yaml` | Inject into existing Clash config |
+### 3. Clash Verge Integration & Config Generation
+- **Idempotent Clash Verge injection** (`vibe clash inject/remove/status`): YAML-safe (`yaml.v3`) merge into per-subscription enhancement files — preserves your existing custom proxies/groups/rules, protects original `.bak` backups across re-injections, and rolls back on write errors.
+- **Standalone Clash config** (`vibe clash generate`): Generates a minimal standalone Mihomo YAML config.
+- **3-Tier Proxy Groups** (`vibe groups`): Containment hierarchy `Claude Only ⊂ AI Services ⊂ Global Services` with built-in coverage for Claude, OpenAI/ChatGPT, Grok/xAI, Gemini/Antigravity/AI Studio, Cursor, Copilot, and OAuth/Cloudflare domains.
 
-### Security Audit (`vibe check`)
+### 4. Standalone `sing-box` Tunnel & Desktop GUI
+- **Hardened Tunnel Lifecycle**: Single-owner subprocess monitor (no `cmd.Wait()` races), cancellable exponential-backoff reconnect, `0600` config permissions, and OS process isolation (Windows Job Object / Linux `Pdeathsig`) so `sing-box` never leaks as an orphan process.
+- **Cross-Platform Desktop GUI**: Built with **Wails v3 + Vue 3** (`en` / `zh` / `ja` i18n), proxy-aware exit IP detection with TTL caching, security audit panel, and `vide://` link import/export.
 
-Pre-flight check covering multi-dimensional IP reputation:
+---
 
-```text
-Vibe-Pairing Pre-flight Check
-==================================
-
-1. IP Type      [OK] Residential (ISP: <isp>, <city>)
-2. DNS Leak     [OK] Clean (remote DNS via proxy)
-3. WebRTC       [WARN] Browser detected - use 'vibe browser'
-4. Timezone     [OK] System: <tz> | IP: <country>
-5. IPv6 Leak    [OK] Blocked
-
-Result: [PASS] Ready
-```
-
-### All Commands
+## CLI Reference
 
 | Command | Description |
 | --- | --- |
-| `vibe generate` | Generate sing-box / Clash config |
-| `vibe groups` | List proxy groups (Claude Only / AI Services / Global Services) |
-| `vibe probe` | Detect MTU and outbound IP |
-| `vibe probe ai` | Test AI service reachability (direct vs tunnel) |
-| `vibe check` | Pre-flight security audit (IP/DNS/WebRTC/TZ/IPv6) |
-| `vibe health` | Check remote node online status |
-| `vibe browser --country <CC>` | Launch anti-fingerprint browser (WebRTC disabled) |
-| `vibe fix-tz <CC>` | Align system timezone (JP/US/KR/SG/HK etc.) |
-| `vibe run` | Start sing-box tunnel (`--mode tun` or `--mode proxy`) |
-| `vibe launch` | One-click: tunnel -> audit -> fix -> launch app |
-| `vibe api` | JSON-RPC server for GUI (stdin/stdout) |
-| `vibe link encode/decode` | Encrypted share codes (VibeLink) |
+| `vibe probe matrix` | Probe all Clash/Mihomo relay × protocol paths with automated diagnostics (`--group`, `--json`) |
+| `vibe probe audit` | Multi-exit consistency & anti-risk audit: live trace IP, residential ASN, dual-exit, OAuth alignment, IPv6 (`--json`) |
+| `vibe probe ai` | Test 12 AI services directly or via proxy (`--via-tunnel`, `--both`, `--proxy`) |
+| `vibe probe` | Detect path MTU and outbound IP |
+| `vibe clash status\|inject\|remove\|generate` | Clash Verge auto-integration and standalone Mihomo config generation |
+| `vibe generate` | Generate `sing-box` JSON or Clash YAML (`-f singbox\|clash`, `--merge`) |
+| `vibe groups` | List and inspect 3-tier proxy groups |
+| `vibe check` | Local 5-dimension pre-flight security audit (IP, DNS, WebRTC, timezone, IPv6) |
+| `vibe health` | Check remote Hysteria2 node reachability via QUIC handshake |
+| `vibe run` | Start standalone `sing-box` tunnel (`--mode proxy` or `--mode tun`) |
+| `vibe launch` | One-click pipeline: tunnel → exit IP detect → audit → optional TZ fix → launch app |
+| `vibe browser --country <CC>` | Launch Chrome with WebRTC-safe flags and isolated profile |
+| `vibe fix-tz <CC>` | Align system timezone with exit geolocation |
+| `vibe server deploy` | Deploy a Hysteria2 server via Docker or native binary |
+| `vibe link encode\|decode` | Encode/decode shareable `vide://` node links |
+| `vibe api` | Headless JSON-RPC interface over stdin/stdout |
 
-## GUI Client (v0.7.x)
-
-Vibe-Pairing features a cross-platform native GUI built with **Wails v3 + Vue3**.
-
-- **Real-time Dashboard**: Connection status, IP info (ISP/ASN/timezone), traffic chart, quick connectivity probe.
-- **Headless Background**: Zero console popups, invisible execution.
-- **VibeLink Import/Export**: One-click configuration sharing.
-- **Proxy Groups**: Toggle Claude Only / AI Services / Global Services routing groups.
+---
 
 ## Quick Start
 
-### 1. Server Deployment (Remote Node)
+### Option A: Using with Clash Verge Rev / Mihomo (Zero Config)
 
-SSH into your Linux VPS or Windows server and run:
+If you already run Clash Verge Rev (or Mihomo), no config file is required — Vibe-Pairing auto-discovers your active `mixed-port` and controller IPC pipe/socket:
 
+```bash
+# 1. Inspect every relay x protocol path and catch throttled protocols or dead backhauls
+vibe probe matrix
+
+# 2. Run the full multi-exit consistency & anti-risk audit
+vibe probe audit
+
+# 3. Compare AI reachability (Direct vs via Clash proxy)
+vibe probe ai --both
+
+# 4. (Optional) Inject a private Hysteria2 node into Clash Verge's active subscription
+vibe clash status
+vibe clash inject --config my-config.yaml
+vibe clash remove
+```
+
+> Tip: Pass `--json` to `vibe probe matrix` or `vibe probe audit` for structured output in scripts or AI agent workflows, or `--controller http://127.0.0.1:9090 --secret <secret>` for remote/TCP Mihomo instances.
+
+### Option B: Standalone `sing-box` Tunnel (No Clash Installed)
+
+#### 1. Deploy a Remote Hysteria2 Node (Optional)
 ```bash
 # Linux
 vibe server deploy --port 443 --password "your-secret-password"
 
-# Windows (PowerShell, as Administrator)
+# Windows (PowerShell as Administrator)
 .\vibe.exe server deploy --port 443 --password "your-secret-password"
 ```
+*See [docs/SERVER_DEPLOY.md](docs/SERVER_DEPLOY.md) / [docs/SERVER_DEPLOY_ZH.md](docs/SERVER_DEPLOY_ZH.md) for port forwarding, DDNS, firewall, and service setup.*
 
-> The command outputs the connection details (IP, port, password). Share them with your client via an encrypted channel, or use `vibe link encode` to generate a `vide://` share link.
-
-*See [SERVER_DEPLOY.md](docs/SERVER_DEPLOY.md) / [SERVER_DEPLOY_ZH.md](docs/SERVER_DEPLOY_ZH.md) for port forwarding, DDNS, firewall, and auto-start instructions.*
-
-### 2. Client Usage
-
+#### 2. Start Local Tunnel
 ```bash
-# Edit your config with the node info provided by your server
 cp configs/example.yaml my-config.yaml
 
-# Start tunnel — choose a mode:
-
-# TUN mode (system-wide, requires admin/root, full DNS + IPv6 protection)
-vibe run --config my-config.yaml
-
-# Proxy mode (SOCKS5+HTTP on 127.0.0.1:7891, no admin needed, safe for corporate networks)
+# Proxy mode (SOCKS5+HTTP on 127.0.0.1:7891, no admin required, safe for corporate networks)
 vibe run --config my-config.yaml --mode proxy
-# Then set in your terminal or AI IDE: HTTPS_PROXY=socks5://127.0.0.1:7891
-
-# Once connected, run the pre-flight security audit (verifies exit IP, DNS leak, timezone)
-vibe check
-```
-
-### Mode Security Comparison
-
-| Protection | TUN Mode | Proxy Mode |
-|------------|----------|------------|
-| Traffic routing | All apps, system-wide | Only apps using the proxy |
-| DNS leak prevention | ✅ (fake-IP + remote DoH) | ⚠️ System DNS may be visible to ISP |
-| IPv6 leak block | ✅ Route-level | ❌ System IPv6 bypasses proxy |
-| Admin privileges | Required | Not required |
-| Corporate network safe | ⚠️ May disconnect | ✅ Safe |
-
-### AI IDE Quick Start (Claude Code / Cursor)
-
-```bash
-# 1. Start tunnel in proxy mode (no admin needed)
-vibe run --config my-config.yaml --mode proxy
-
-# 2. Set env in your terminal (or AI IDE settings)
 export HTTPS_PROXY=socks5://127.0.0.1:7891
-export HTTP_PROXY=socks5://127.0.0.1:7891
 
-# 3. Pre-flight security audit (verify exit IP is residential, no DNS leak)
+# Or TUN mode (system-wide, requires admin/root, direct-first routing + Fake-IP DNS)
+vibe run --config my-config.yaml --mode tun
+
+# Verify security & AI reachability
 vibe check
-
-# 4. Verify AI services are reachable through the tunnel
-vibe probe ai --both
-# Shows side-by-side Direct vs Via Tunnel for:
-#   Claude (Anthropic), ChatGPT (OpenAI), Gemini, Cursor AI, GitHub Copilot
-
-# 5. Launch Claude Code (it will auto-use HTTPS_PROXY)
-claude
+vibe probe ai --via-tunnel
 ```
 
-> **Why only Anthropic/Claude by default?** In most environments, OpenAI/Gemini/Cursor are directly accessible — only Anthropic is geo-blocked in certain regions. The default `proxy_groups` enable Claude Only + AI Services. Toggle groups via `vibe groups` or the GUI.
+### TUN Mode vs. Proxy Mode
 
-### Chain Proxy with Clash/Mihomo
+| Protection | TUN Mode | Proxy Mode (GUI Default) |
+| --- | --- | --- |
+| Traffic routing | System-wide (direct-first: only enabled groups tunneled) | Only apps honoring `HTTPS_PROXY` |
+| Process-name rules | ✅ Full process capture (localhost/private IPs excluded) | ❌ Domain rules only |
+| DNS leak prevention | ✅ Fake-IP + encrypted remote DoH | ⚠️ Fake-IP disabled by design; system DNS visible to ISP |
+| IPv6 leak block | ✅ Route-level reject | ❌ System IPv6 bypasses proxy |
+| Admin privileges | Required | Not required |
+| Restricted networks | ⚠️ May conflict with existing TUN/VPN | ✅ Safe |
 
-If you already use a Clash/Mihomo-based client, VP can generate a Clash config snippet to chain through your Hy2 node:
+---
+
+## Security Design & Current Boundaries
+
+| Area | Status | Implementation |
+| --- | --- | --- |
+| Multi-exit & OAuth consistency | ✅ Active | Live `/cdn-cgi/trace` exit IP proof + Mihomo rule/leaf alignment (`vibe probe audit`) |
+| Relay / protocol failure detection | ✅ Active | Concurrent Mihomo delay matrix + backhaul/protocol diagnostics (`vibe probe matrix`) |
+| Orphan process prevention | ✅ Active | Windows Job Object (`KILL_ON_JOB_CLOSE`) & Linux `Pdeathsig` |
+| Credential file permissions | ✅ Active | Generated runtime configs and Clash backups written with `0600` |
+| DNS & IPv6 leak blocking (TUN) | ✅ Active | Fake-IP + remote DoH/DoT + route-level IPv6 reject |
+| WebRTC protection | ⚠️ Basic | Isolated Chrome launcher flags (`vibe browser`); not deep canvas/WebGL spoofing |
+| Firewall Kill Switch | 🚧 Planned | State machine exists in `internal/security/killswitch.go`; not yet wired into live tunnel/GUI |
+| `vide://` share links | ⚠️ Obfuscation | Uses a shared AES-GCM key for UX convenience — share only over E2E encrypted channels |
+
+---
+
+## Building from Source
+
+Requires **Go 1.26+** (and **Node 20+** / **Wails v3** only if building the GUI):
 
 ```bash
-# Generate Clash snippet (single vibe-pairing group with AI domains)
-vibe generate --config my-config.yaml --format clash
+# CLI
+go test ./... -count=1
+go build -o vibe ./cmd/vibe/
 
-# Or merge directly into your existing Clash config
-vibe generate --config my-config.yaml -f clash --merge ~/.config/clash/config.yaml
+# Desktop GUI (optional)
+cd gui/vibe-pairing-gui
+wails3 generate bindings -clean=true -ts
+cd frontend && npm ci && npm run build
 ```
 
-The generated snippet adds:
-- A `vibe-private-node` proxy (Hysteria2)
-- A `vibe-pairing` selector group
-- Domain rules for Claude/AI services → `vibe-pairing`
-
-> **Note**: Mihomo natively supports Hysteria2, so no additional TUN layer is needed. Your Clash client handles system proxy/TUN; VP just provides the Hy2 node for IP stability.
-
-## Tech Stack
-
-| Module | Technology | Reason |
-| --- | --- | --- |
-| Config Engine | [sing-box](https://github.com/SagerNet/sing-box) | Native detour chain proxy, JSON config |
-| Protocol | [Hysteria2](https://v2.hysteria.network/) | QUIC/UDP based, packet loss resistant |
-| Server | Docker + Hysteria2 | Built-in CLI deployment, stealth SNI masquerade |
-| Compatibility | [Mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) | Clash-compatible YAML generation |
-| GUI Client | [Wails v3](https://wails.io) + Vue3 | Native binding, cross-platform, multi-language (i18n) |
-
-## Security Design
-
-| Threat | Countermeasure |
-| --- | --- |
-| TCP-in-TCP retransmission storm | Inner layer forced UDP (Hysteria2) |
-| DPI protocol inspection | Self-signed TLS + SNI masquerade |
-| IPv6 traffic leak | Route-level IPv6 block |
-| DNS resolution leak | Fake-IP mode + remote DNS resolution |
-| WebRTC real IP leak | Anti-fingerprint browser launcher |
-| Device fingerprint mismatch | One-click timezone/language alignment |
-| Remote node offline | Kill Switch auto-block (Windows netsh, Linux iptables, macOS pf) |
+---
 
 ## Project Structure
 
 ```text
-cmd/vibe/main.go              CLI entry point
+cmd/vibe/
+  main.go                      CLI entry point & core subcommands
+  probe_clash.go               `vibe probe matrix` and `vibe probe audit` commands
 internal/
   config/
-    generator.go               sing-box config generator
-    clash.go                   Clash config generator
-    types.go                   VibeLink, UserConfig
+    types.go                   UserConfig, VideLink, 3-tier ProxyGroups
+    generator.go               sing-box 1.12+ JSON generator (TUN / Proxy)
+    clash.go                   Clash/Mihomo YAML generator & merger
+    clash_verge.go             Clash Verge Rev auto-detect & idempotent enhancement injector
   probe/
-    mtu.go                     MTU detection (ICMP + DF binary search)
-    outbound.go                Outbound IP detection
-    health.go                  Remote node health check
-  security/
-    audit.go                   Multi-dimensional security audit
-    browser.go                 Anti-fingerprint browser launcher
+    mihomo.go                  Mihomo REST client & Clash Verge runtime auto-discovery
+    mihomo_dial_*.go           Windows overlapped Named Pipe & Unix socket IPC dialers
+    matrix.go                  Multi-relay x multi-protocol matrix prober & diagnostics
+    consistency.go             Multi-exit trace proof, residential ASN & OAuth alignment audit
+    outbound.go                Outbound IP & geo/ASN detection (direct & SOCKS5)
+    health.go                  Hysteria2 QUIC handshake health probe
+    mtu.go                     Path MTU detection
   runtime/
-    runtime.go                 sing-box binary management
-    tunnel.go                  Tunnel subprocess lifecycle
+    tunnel.go                  Hardened sing-box subprocess FSM & auto-reconnect
+    runtime.go                 sing-box binary manager
     launch.go                  One-click launch pipeline
-    api.go                     JSON-RPC API for GUI
-  dns/
-    fakeip.go                  DNS Fake-IP module
-  killswitch.go                Kill Switch (auto-block on disconnect)
-server/                        Hysteria2 one-click deploy
-gui/vibe-pairing-gui/          Wails v3 + Vue3 desktop GUI
-configs/example.yaml           Example config
-TODO.md                        Project roadmap and task tracking
+    api.go                     Headless JSON-RPC interface
+    os_*.go                    OS process isolation (Windows Job Object / Linux Pdeathsig)
+  security/
+    audit.go                   Local 5-dimension security audit
+    browser.go                 WebRTC-safe Chrome launcher & timezone helpers
+    killswitch.go              Experimental kill switch FSM
+  server/
+    deploy.go                  Hysteria2 Docker/native deployment & STUN/NAT checks
+gui/vibe-pairing-gui/          Wails v3 + Vue 3 desktop client
+configs/example.yaml           Example configuration template
+docs/                          Deployment guides & technical roadmap
 ```
+
+---
 
 ## License
 
-MIT License
+MIT License — see [LICENSE](LICENSE).
 
 ### Third-Party Attribution
-
-- **[sing-box](https://github.com/SagerNet/sing-box)** - GPLv3, by SagerNet. This project generates sing-box compatible JSON configs, does not embed sing-box source code.
-- **[Hysteria2](https://github.com/apernet/hysteria)** - MIT, by Aperture Internet Laboratory. Used for server-side Docker deployment.
-- **[Mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo)** - MIT, by MetaCubeX. Used for Clash-compatible config generation.
+- **[sing-box](https://github.com/SagerNet/sing-box)** — GPLv3, by SagerNet. Invoked strictly as an external binary; no GPL source code is imported or embedded.
+- **[Hysteria2](https://github.com/apernet/hysteria)** — MIT, by Aperture Internet Laboratory.
+- **[Mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo)** — MIT, by MetaCubeX.

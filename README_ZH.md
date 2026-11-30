@@ -2,219 +2,251 @@
 
 [English](README.md) | 中文
 
-> **专为 Vibe Coding 打造。** 将你的 AI IDE（Claude Code、Cursor、Windsurf）的流量通过朋友的住宅节点路由，绕过地区封锁和企业级 IP 限速。在现有透明网关 (L1) 上叠加私有住宅 IP 节点 (L2)，实现零泄漏保护。
+> **专为 Vibe Coding 打造。** 面向 AI 开发者的住宅 IP 分流、链路诊断与防风控伴侣——覆盖 Claude Code、Cursor、Antigravity、Gemini、ChatGPT、Grok 等主流 AI 服务，支持 Clash/Mihomo 中转矩阵体检、多出口防风控一致性审计，以及无 Clash 环境下的独立 `sing-box` 隧道。
 
+---
 
 ## 概述
 
-Vibe-Pairing 解决一个具体问题：当你已有透明出口网关 (L1)，需要在其上叠加一层私有住宅 IP 节点 (L2)，用于通过严格 IP 信誉检测的服务（ASN 类型、DNS 一致性、设备指纹检测等）。
+主流 AI 平台和编程 Agent 对出口 IP 的风控日益严格（住宅 vs 机房 ASN、OAuth 登录与 API 调用 IP 是否一致、Cloudflare 人机验证出口一致、IPv6/DNS 泄露等）。
+
+Vibe-Pairing 支持**两种互补工作模式**：
+
+1. **Clash / Mihomo 伴侣模式（推荐）** — 直接配合你现有的 Clash Verge Rev / Mihomo 体系工作（天然适配多跳板 VLESS-Reality / AnyTLS / Hysteria2 + 家宽回源 + 双出口分流架构）：
+   - 自动发现 Clash Verge Rev 的 `mixed-port` 与 Mihomo 控制器（Windows 命名管道 / macOS & Linux Unix Socket / TCP，免手工配置）。
+   - 并发探测全量「中转机 × 协议」链路矩阵（`vibe probe matrix`），自动区分家宽回源断流与单协议被限速。
+   - 端到端核验 AI + Cloudflare + OAuth 真实出口 IP 一致性与住宅属性（`vibe probe audit`）。
+   - 可选幂等注入/卸载私有 Hysteria2 节点与增强规则（`vibe clash inject/remove`）。
+2. **独立 `sing-box` 隧道模式** — 适合未安装 Clash/Mihomo 的受限环境：
+   - 自动生成 `sing-box` 配置并托管子进程，支持 **代理模式**（`127.0.0.1:7891`，无需管理员）与 **TUN 模式**（系统级、直连优先分流）。
+
+---
 
 ## 架构
 
 ```mermaid
 graph LR
     subgraph Client["客户端"]
-        App["应用 / 浏览器 / AI IDE"]
-        TUN["TUN 虚拟网卡"]
-        SOCKS["SOCKS5+HTTP 代理 (:7891)"]
-        SB["sing-box 引擎"]
-        KS["Kill Switch 状态机"]
-        Audit["五维安全审计"]
+        IDE["AI IDE 与 Agent<br/>(Claude Code / Cursor / Antigravity)"]
+        VP["Vibe-Pairing CLI / GUI<br/>(链路矩阵 · 出口审计 · 配置生成)"]
+        Clash["Clash Verge Rev / Mihomo<br/>(双出口 / 多协议容灾)"]
+        SB["sing-box (独立模式)<br/>(TUN 或 SOCKS5 :7891)"]
     end
 
-    subgraph L1["L1: 透明网关"]
-        GW["Clash/Mihomo / 直连"]
+    subgraph Relays["传输 / 中转层"]
+        Relay["多协议跳板节点<br/>(VLESS-Reality / AnyTLS / Hysteria2)"]
     end
 
-    subgraph L2["L2: 私有节点"]
-        HY2["Hysteria2 (QUIC/UDP)"]
-        RES["住宅 IP 出口"]
+    subgraph Exits["出口层"]
+        Res["原生住宅 IP 出口<br/>(AI + OAuth + Cloudflare)"]
+        Fast["跳板直出公网<br/>(流媒体 / GitHub / 常规流量)"]
     end
 
-    App -->|"TUN 模式"| TUN --> SB
-    App -->|"代理模式"| SOCKS --> SB
-    SB -->|"detour (UDP)"| HY2
-    HY2 -->|"经由 L1"| GW
-    GW --> RES
-    RES -->|"干净 IP"| Internet["互联网"]
-    KS -.->|"监控"| SB
-    Audit -.->|"验证"| Internet
+    IDE -->|"伴侣模式"| Clash
+    IDE -->|"独立模式"| SB
+    VP -.->|"Named Pipe / Unix Socket / TCP"| Clash
+    VP -.->|"进程托管与 OS Job Object"| SB
+    Clash --> Relay
+    SB --> Relay
+    Relay -->|"AI & OAuth"| Res --> Internet["互联网"]
+    Relay -->|"常规大流量"| Fast --> Internet
 ```
 
-**流量路径**: `应用 → TUN/代理 → Hysteria2 (L2) --detour→ 直连 (L1) → 互联网`
+---
 
-- **L1 层 (传输)**: 现有透明网关（数据中心出口）
-- **L2 层 (私有)**: 远端私有节点 (Hysteria2 over QUIC/UDP)
-- **双入口模式**: TUN（全局，需管理员）或 代理模式（SOCKS5+HTTP，无需管理员）
-- **核心约束**: 内层强制 UDP，避免 TCP-in-TCP 重传风暴
-- **Kill Switch**: 隧道断开时自动封锁所有流量 (Windows netsh / Linux iptables / macOS pf)
+## 核心功能
 
-## 功能
+### 1. 中转 × 协议链路矩阵体检（`vibe probe matrix`）
+自动连上本机运行中的 Mihomo 内核（即使 Clash Verge 默认关闭外部 TCP 控制器，也能通过 Windows Named Pipe / Unix Socket 直连），并发探测所有策略组的叶子节点：
+- 直观展示每条路径的延迟柱状图、协议类型（`VLESS` / `AnyTLS` / `Hysteria2` 等）、当前选中节点（`★`）以及各策略组状态（`OK` / `DEGRADED` / `DOWN`）。
+- **自动故障归因诊断**：
+  - 住宅/AI 专属组全部超时而直出组正常 → 精准提示**上游家宽主机或回源隧道（如 WireGuard）中断**。
+  - 某一协议在全部跳板上均失败而其他协议正常 → 提示**该协议遭遇运营商 QoS / DPI 干扰**。
+  - 当前选中节点失效但组内备线健康 → 提示切换节点或触发测速。
 
-### CLI 命令
+### 2. 多出口一致性与防风控审计（`vibe probe audit`）
+4 层联合验证你的 AI 出口不存在 IP 漂移、机房 IP 误入或登录/调用分裂：
+- **实时出口 IP 实证（`/cdn-cgi/trace`）**：零鉴权、零封号风险直测 `claude.ai`、`challenges.cloudflare.com`、`chatgpt.com`、`grok.com`、`perplexity.ai`，直接获取对方边缘节点看到的**真实出口 IP、机房代号（colo）与国家**。
+- **非 Cloudflare AI 端点连通性**：并发实测 `cursor.com`、`antigravity.google`、`gemini.google.com`、`aistudio.google.com`、`generativelanguage.googleapis.com`、`x.ai` 的可达性与延迟。
+- **住宅 ISP 与双出口解耦核验**：查询 AI 出口 IP 的 ASN/ISP 判定是否为住宅宽带，并与兜底直出 IP 对比，确认是否处于 **Dual-Exit（AI 住宅与常规流量解耦）** 状态。
+- **OAuth 与 AI 路由对齐核验**：读取 Mihomo 实时规则表与策略组当前选中链路，确认所有 AI 域与认证/校验域（`accounts.google.com`、`oauth2.googleapis.com`、`challenges.cloudflare.com`、`auth0.com`、`clerk.com`）100% 收敛到同一叶子节点。
+- **IPv6 防泄露检测**：确认直连 IPv6 已被阻断。
+
+### 3. Clash Verge 集成与配置生成
+- **幂等增强注入**（`vibe clash inject/remove/status`）：基于 `yaml.v3` 结构化合并每订阅增强文件，保留用户原有自定义节点/策略组/规则，重复注入不覆盖原始 `.bak` 备份，写入失败自动回滚。
+- **独立 Clash 配置**（`vibe clash generate`）：生成极简独立 Mihomo YAML 配置。
+- **三级代理组**（`vibe groups`）：`Claude Only ⊂ AI Services ⊂ Global Services` 包含层次，内置 Claude、OpenAI/ChatGPT、Grok/xAI、Gemini/Antigravity/AI Studio、Cursor、Copilot 以及 OAuth/Cloudflare 关联域。
+
+### 4. 独立 `sing-box` 隧道与桌面 GUI
+- **加固的隧道状态机**：单一 `monitor` goroutine 管理子进程退出（消除双 `cmd.Wait()` 竞态）、可随时取消的指数退避重连、`0600` 密钥配置权限、以及 OS 级进程隔离（Windows Job Object / Linux `Pdeathsig`）杜绝孤儿进程。
+- **跨平台桌面 GUI**：基于 **Wails v3 + Vue 3**（支持中/英/日三语），支持代理模式出口 IP 自动检测与 TTL 缓存、安全审计面板与 `vide://` 分享码导入导出。
+
+---
+
+## CLI 命令一览
 
 | 命令 | 说明 |
 | --- | --- |
-| `vibe generate` | 生成 sing-box / Clash 配置 |
-| `vibe groups` | 查看代理组（Claude Only / AI Services / Global Services） |
-| `vibe probe` | 检测 MTU 和出口 IP |
-| `vibe probe ai` | 测试 AI 服务连通性（直连 vs 隧道对比）|
-| `vibe check` | 预检安全审计 (IP/DNS/WebRTC/时区/IPv6) |
-| `vibe health` | 检查远端节点在线状态 |
-| `vibe browser` | 启动反指纹浏览器 (禁用 WebRTC) |
-| `vibe fix-tz` | 对齐系统时区 |
-| `vibe run` | 启动 sing-box 隧道（`--mode tun` 或 `--mode proxy`） |
-| `vibe launch` | 一键流程: 隧道 → 审计 → 修复 → 启动应用 |
-| `vibe api` | JSON-RPC 服务 (无头模式 / MCP 集成) |
-| `vibe server deploy` | 部署 Hysteria2 服务端 (Docker / 原生) |
-| `vibe link` | 加密分享码 (AES-GCM) |
+| `vibe probe matrix` | 探测 Clash/Mihomo 全部中转 × 协议路径并自动诊断故障（支持 `--group`、`--json`） |
+| `vibe probe audit` | 多出口一致性与防风控审计：实时 trace IP、住宅 ASN、双出口、OAuth 对齐、IPv6（支持 `--json`） |
+| `vibe probe ai` | 测试 12 个主流 AI 服务连通性（`--via-tunnel`、`--both`、`--proxy`） |
+| `vibe probe` | 检测路径 MTU 与当前出口 IP |
+| `vibe clash status\|inject\|remove\|generate` | Clash Verge 自动集成与独立 Mihomo 配置生成 |
+| `vibe generate` | 生成 `sing-box` JSON 或 Clash YAML（`-f singbox\|clash`、`--merge`） |
+| `vibe groups` | 查看三级代理组配置 |
+| `vibe check` | 本地五维安全预检（IP / DNS / WebRTC / 时区 / IPv6） |
+| `vibe health` | 通过 QUIC 握手检查远端 Hysteria2 节点在线状态 |
+| `vibe run` | 启动独立 `sing-box` 隧道（`--mode proxy` 或 `--mode tun`） |
+| `vibe launch` | 一键流程：启动隧道 → 检测出口 → 安全审计 → 可选时区对齐 → 启动应用 |
+| `vibe browser --country <CC>` | 启动禁用 WebRTC 的独立隔离 Chrome 会话 |
+| `vibe fix-tz <CC>` | 将系统时区对齐至出口所在地区 |
+| `vibe server deploy` | 一键部署 Hysteria2 服务端（Docker 或原生二进制） |
+| `vibe link encode\|decode` | 编解码 `vide://` 分享链接 |
+| `vibe api` | 基于 stdin/stdout 的无头 JSON-RPC 接口 |
 
-
-### 安全审计 (`vibe check`)
-
-```text
-Vibe-Pairing Pre-flight Check
-==================================
-
-1. IP Type      [OK] Residential (ISP: xxx, Tokyo)
-2. DNS Leak     [OK] Clean
-3. WebRTC       [WARN] Browser detected
-4. Timezone     [OK] System: Asia/Tokyo | IP: JP
-5. IPv6 Leak    [OK] Blocked
-
-Result: [PASS] Ready
-```
-
-### 桌面 GUI (v0.7.x)
-
-基于 Wails v3 + Vue3 的跨平台桌面原生客户端：
-
-- **实时仪表板**: 连接状态、IP 信息（ISP/ASN/时区）、流量图、快速连通性测试。
-- **无感静默后台**: 修复了所有命令行弹窗，纯净的后台执行体验。
-- **配置**: 服务器设置，支持 VibeLink 一键导入/导出。
-- **代理组**: Claude Only / AI Services / Global Services 路由组切换。
+---
 
 ## 快速开始
 
-### 1. 服务端部署 (远端节点)
+### 方式一：配合 Clash Verge Rev / Mihomo 使用（零配置）
 
-SSH 连入你的 Linux VPS 或 Windows 服务器，运行：
+本机已运行 Clash Verge Rev（或 Mihomo）时，无需任何配置文件，直接运行即可自动发现 `mixed-port` 与控制器管道/套接字：
 
+```bash
+# 1. 扫描所有中转机 × 协议路径，立刻定位协议限速或家宽回源异常
+vibe probe matrix
+
+# 2. 运行多出口一致性与防风控全量审计
+vibe probe audit
+
+# 3. 直连 vs 代理对比测试 12 个主流 AI 服务
+vibe probe ai --both
+
+# 4. （可选）向 Clash Verge 当前订阅幂等注入私有 Hysteria2 节点
+vibe clash status
+vibe clash inject --config my-config.yaml
+vibe clash remove
+```
+
+> 提示：`vibe probe matrix` 和 `vibe probe audit` 均支持 `--json` 输出以便脚本或 MCP Agent 调用；使用远程/TCP 控制器时可传 `--controller http://127.0.0.1:9090 --secret <secret>`。
+
+### 方式二：无 Clash 环境下的独立 `sing-box` 模式
+
+#### 1. 部署远端 Hysteria2 节点（可选）
 ```bash
 # Linux
 vibe server deploy --port 443 --password "你设定的密码"
 
-# Windows（以管理员身份打开 PowerShell）
+# Windows（管理员 PowerShell）
 .\vibe.exe server deploy --port 443 --password "你设定的密码"
 ```
+*完整端口映射、DDNS、防火墙与后台服务配置见 [docs/SERVER_DEPLOY_ZH.md](docs/SERVER_DEPLOY_ZH.md)。*
 
-> 命令执行后会输出连接信息（IP、端口、密码）。通过端对端加密通道发给客户端，或用 `vibe link encode` 生成 `vide://` 分享链接。
-
-*完整部署指南（端口映射、DDNS、防火墙、开机自启）请参阅 [SERVER_DEPLOY_ZH.md](docs/SERVER_DEPLOY_ZH.md)。*
-
-### 2. 客户端使用
-
+#### 2. 启动本地隧道
 ```bash
-# 编辑配置，填入服务端提供的连接信息
 cp configs/example.yaml my-config.yaml
 
-# 选择隧道模式并启动：
-
-# TUN 模式（全局代理，需管理员权限，DNS + IPv6 全保护）
-vibe run --config my-config.yaml
-
-# 代理模式（SOCKS5+HTTP，无需管理员，适合受限网络环境）
+# 代理模式（127.0.0.1:7891 SOCKS5+HTTP，无需管理员，适合受限网络）
 vibe run --config my-config.yaml --mode proxy
-# 然后在终端或 AI IDE 中设置: HTTPS_PROXY=socks5://127.0.0.1:7891
-
-# 连接成功后，运行安全预检（验证出口 IP、DNS 泄漏、时区等）
-vibe check
-```
-
-### 模式安全对比
-
-| 安全保护 | TUN 模式 | 代理模式 |
-|---------|---------|---------|
-| 流量覆盖范围 | 全系统所有应用 | 仅设置了代理的应用 |
-| DNS 防泄漏 | ✅（Fake-IP + 远端 DoH） | ⚠️ 系统 DNS 可能对 ISP 可见 |
-| IPv6 防泄漏 | ✅ 路由层拦截 | ❌ 系统 IPv6 绕过代理 |
-| 是否需要管理员 | 是 | 否 |
-| 受限网络兼容性 | ⚠️ 可能断网 | ✅ 安全 |
-
-### AI IDE 快速接入（Claude Code / Cursor）
-
-```bash
-# 1. 以代理模式启动隧道（无需管理员权限）
-vibe run --config my-config.yaml --mode proxy
-
-# 2. 在终端或 AI IDE 中设置环境变量
 export HTTPS_PROXY=socks5://127.0.0.1:7891
-export HTTP_PROXY=socks5://127.0.0.1:7891
 
-# 3. 安全预检（验证出口 IP 是住宅 IP、DNS 无泄漏）
+# 或 TUN 模式（系统级直连优先分流，需管理员权限，带 Fake-IP 防 DNS 泄露）
+vibe run --config my-config.yaml --mode tun
+
+# 安全预检与 AI 连通性测试
 vibe check
-
-# 4. 验证 AI 服务是否可通过隧道访问
-vibe probe ai --both
-# 输出直连 vs 隧道的对比表格，包含：
-#   Claude (Anthropic)、ChatGPT (OpenAI)、Gemini、Cursor AI、GitHub Copilot
-
-# 5. 启动 Claude Code（自动使用 HTTPS_PROXY）
-claude
+vibe probe ai --via-tunnel
 ```
 
-> **为什么默认只代理 Anthropic/Claude？** 大多数环境中 OpenAI/Gemini/Cursor 可以直连，只有 Anthropic 在部分地区被封锁。默认 `proxy_groups` 启用 Claude Only + AI Services。通过 `vibe groups` 或 GUI 切换组。
+### TUN 模式 vs 代理模式对比
 
-### 链式代理：配合 Clash/Mihomo 使用
+| 安全能力 | TUN 模式 | 代理模式（GUI 默认） |
+| --- | --- | --- |
+| 流量覆盖 | 系统级（直连优先：仅启用策略组走隧道） | 仅读取 `HTTPS_PROXY` 的应用 |
+| 进程名分流 | ✅ 完整捕获（自动排除本机与内网 IP） | ❌ 仅按域名规则 |
+| DNS 防泄露 | ✅ Fake-IP + 加密远端 DoH | ⚠️ 按设计禁用 Fake-IP，系统 DNS 对 ISP 可见 |
+| IPv6 拦截 | ✅ 路由层拦截 | ❌ 系统 IPv6 绕过代理 |
+| 管理员权限 | 需要 | 不需要 |
+| 受限网络兼容性 | ⚠️ 可能与已有 TUN/VPN 冲突 | ✅ 安全 |
 
-如果你已经使用 Clash/Mihomo 客户端，VP 可以生成 Clash 配置片段，通过你的 Hy2 节点链式代理：
+---
+
+## 安全设计与当前边界
+
+| 能力 | 状态 | 说明 |
+| --- | --- | --- |
+| 多出口与 OAuth 一致性验证 | ✅ 已实现 | 实时 `/cdn-cgi/trace` 出口 IP 实证 + Mihomo 规则/叶子对齐（`vibe probe audit`） |
+| 跳板/协议故障自动诊断 | ✅ 已实现 | Mihomo 全路径并发测速 + 回源断流/单协议限速诊断（`vibe probe matrix`） |
+| 防孤儿进程 | ✅ 已实现 | Windows Job Object（`KILL_ON_JOB_CLOSE`）与 Linux `Pdeathsig` |
+| 敏感配置文件权限 | ✅ 已实现 | 运行时生成的隧道配置与 Clash 备份文件均使用 `0600` 权限 |
+| DNS 与 IPv6 防泄露（TUN） | ✅ 已实现 | Fake-IP + 远端加密 DoH/DoT + 路由级 IPv6 阻断 |
+| WebRTC 防护 | ⚠️ 基础 | 提供独立参数启动 Chrome（`vibe browser`），不含深度 Canvas/WebGL 伪装 |
+| 防火墙级 Kill Switch | 🚧 规划中 | 状态机原型位于 `internal/security/killswitch.go`，尚未接入实时隧道与 GUI |
+| `vide://` 分享链接 | ⚠️ 轻量混淆 | 为易用性使用内置 AES-GCM 密钥，请仅通过端到端加密聊天工具分享 |
+
+---
+
+## 从源码构建
+
+需要 **Go 1.26+**（仅编译桌面 GUI 时额外需要 **Node 20+** 与 **Wails v3**）：
 
 ```bash
-# 生成 Clash 片段（单组 vibe-pairing + AI 域名规则）
-vibe generate --config my-config.yaml --format clash
+# CLI
+go test ./... -count=1
+go build -o vibe ./cmd/vibe/
 
-# 或直接合并到你的 Clash 配置
-vibe generate --config my-config.yaml -f clash --merge ~/.config/clash/config.yaml
+# 桌面 GUI（可选）
+cd gui/vibe-pairing-gui
+wails3 generate bindings -clean=true -ts
+cd frontend && npm ci && npm run build
 ```
 
-生成的片段包含：
-- `vibe-private-node` 代理（Hysteria2）
-- `vibe-pairing` 选择器组
-- Claude/AI 服务域名规则 → `vibe-pairing`
+---
 
-> **注意**: Mihomo 原生支持 Hysteria2，不需要额外的 TUN 层。你的 Clash 客户端负责系统代理/虚拟网卡，VP 只提供 Hy2 节点保证 IP 稳定性。
+## 项目结构
 
+```text
+cmd/vibe/
+  main.go                      CLI 主入口与核心子命令
+  probe_clash.go               `vibe probe matrix` 与 `vibe probe audit` 实现
+internal/
+  config/
+    types.go                   UserConfig、VideLink、三级 ProxyGroups
+    generator.go               sing-box 1.12+ JSON 生成器（TUN / 代理模式）
+    clash.go                   Clash/Mihomo YAML 生成与合并
+    clash_verge.go             Clash Verge Rev 自动发现与幂等增强注入
+  probe/
+    mihomo.go                  Mihomo REST 客户端与 Clash Verge 运行时自动发现
+    mihomo_dial_*.go           Windows 重叠 I/O 命名管道与 Unix Socket 拨号器
+    matrix.go                  多跳板 × 多协议矩阵探测与自动诊断
+    consistency.go             多出口 trace 实证、住宅 ASN 与 OAuth 对齐审计
+    outbound.go                出口 IP 与地理/ASN 探测（直连 & SOCKS5）
+    health.go                  Hysteria2 QUIC 握手健康探测
+    mtu.go                     路径 MTU 探测
+  runtime/
+    tunnel.go                  加固版 sing-box 子进程生命周期与自动重连
+    runtime.go                 sing-box 二进制管理
+    launch.go                  一键启动流水线
+    api.go                     无头 JSON-RPC 接口
+    os_*.go                    OS 级进程隔离（Windows Job Object / Linux Pdeathsig）
+  security/
+    audit.go                   本地五维安全审计
+    browser.go                 反 WebRTC Chrome 启动器与时区辅助
+    killswitch.go              实验性 Kill Switch 状态机
+  server/
+    deploy.go                  Hysteria2 Docker/原生一键部署与 STUN/NAT 检测
+gui/vibe-pairing-gui/          Wails v3 + Vue 3 桌面客户端
+configs/example.yaml           配置示例模板
+docs/                          服务端部署文档与技术路线图
+```
 
-## 技术栈
-
-| 模块 | 技术 | 说明 |
-| --- | --- | --- |
-| 配置引擎 | [sing-box](https://github.com/SagerNet/sing-box) | 原生 detour 链，JSON 配置 |
-| 协议 | [Hysteria2](https://github.com/apernet/hysteria) | QUIC/UDP，抗丢包 |
-| 服务端 | Docker + Hysteria2 | 内置命令行一键部署，原生 SNI 隐蔽伪装 |
-| 兼容层 | [Mihomo](https://github.com/MetaCubeX/mihomo) | Clash 兼容 YAML 生成 |
-| GUI 客户端 | [Wails v3](https://wails.io) + Vue3 | 原生全绑定，多语言化 (i18n)，全平台支持 |
-| CI/CD | GitHub Actions | Win/Mac/Linux 矩阵测试 |
-
-## 安全设计
-
-| 威胁 | 对策 |
-| --- | --- |
-| TCP-in-TCP 重传风暴 | 内层强制 UDP (Hysteria2) |
-| DPI 协议检测 | 自签 TLS + SNI 伪装 |
-| IPv6 泄露 | 路由级 IPv6 阻断 |
-| DNS 泄露 | Fake-IP + 远端 DNS 解析 |
-| WebRTC 真实 IP | 反指纹浏览器 |
-| 时区/语言不一致 | 一键对齐 |
-| 远端掉线 | Kill Switch FSM 自动封锁 (OS 内核级) |
-| 进程孤儿 | Windows Job Object / Linux Pdeathsig |
+---
 
 ## 许可证
 
-MIT License
+MIT License — 详见 [LICENSE](LICENSE)。
 
-### 第三方归属
-
-- [sing-box](https://github.com/SagerNet/sing-box) - GPLv3, by SagerNet（仅生成兼容配置，不嵌入源码）
-- [Hysteria2](https://github.com/apernet/hysteria) - MIT, by Aperture Internet Laboratory
-- [Mihomo](https://github.com/MetaCubeX/mihomo) - MIT, by MetaCubeX
+### 第三方致谢
+- **[sing-box](https://github.com/SagerNet/sing-box)** — GPLv3，SagerNet 出品。本项目仅作为外部二进制调用，不导入或嵌入任何 GPL 源码。
+- **[Hysteria2](https://github.com/apernet/hysteria)** — MIT，Aperture Internet Laboratory 出品。
+- **[Mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo)** — MIT，MetaCubeX 出品。
