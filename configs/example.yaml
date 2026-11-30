@@ -1,133 +1,211 @@
-# vibe-pairing: Example Configuration (v0.8.0+)
-# This file defines all parameters for the nested proxy setup.
-# Used by: vibe run --config configs/example.yaml
+# ==============================================================================
+# Vibe-Pairing — Client Configuration Template
+# ==============================================================================
+# Copy this template to a gitignored local path before editing:
+#   cp configs/example.yaml ~/.vibe-pairing/config.yaml
+#
+# NEVER commit your real server IP, domain, or password to Git.
+#
+# Quick commands:
+#   vibe groups -c ~/.vibe-pairing/config.yaml                 # inspect routing groups
+#   vibe generate -c ~/.vibe-pairing/config.yaml               # sing-box JSON
+#   vibe generate -c ~/.vibe-pairing/config.yaml -f clash      # Clash/Mihomo YAML
+#   vibe run -c ~/.vibe-pairing/config.yaml --mode proxy       # start local SOCKS5/HTTP
+#   vibe clash inject -c ~/.vibe-pairing/config.yaml           # merge into Clash Verge
+# ==============================================================================
 
-# Private Node (L2 Layer - Remote residential proxy server)
+# ------------------------------------------------------------------------------
+# 1. Private Residential Exit Node (L2)
+# ------------------------------------------------------------------------------
+# Replace placeholders below with your own server details (RFC 2606 example host).
 private_node:
-  server: "203.0.113.50"        # Remote server IP address (replace with your friend's node)
-  port: 443                      # Server port
-  password: "your-secret-pw"     # Authentication password
-  protocol: "hysteria2"          # Protocol (hysteria2 / tuic)
-  sni: "www.microsoft.com"       # SNI masquerade domain
-  insecure: true                 # Allow self-signed certificates
-  # port_hopping: "20000-40000"  # Port hopping range (optional)
+  server: "your-node.example.com"     # Replace with your server domain or IP
+  port: 443                           # Hysteria2 UDP port
+  password: "<CHANGE_ME_PASSWORD>"    # Replace with a high-entropy password
+  protocol: "hysteria2"               # Protocol: hysteria2 | tuic
+  sni: "www.microsoft.com"            # TLS SNI masquerade domain
+  insecure: true                      # Set false if using an ACME/CA-signed cert
+  # port_hopping: "20000-30000"       # Optional UDP port hopping range
 
-# Routing Configuration
+# ------------------------------------------------------------------------------
+# 2. Anti-Risk Routing Configuration
+# ------------------------------------------------------------------------------
+# Design principles:
+#   - Direct-first (Rule mode): only enabled proxy_groups enter the residential exit,
+#     keeping residential bandwidth clean and avoiding unintended traffic leaks.
+#   - OAuth & Anti-Bot IP Lock: login/OAuth and Cloudflare Turnstile domains are
+#     pinned to the same residential exit as AI APIs to prevent IP-drift bans.
+#   - Strict IPv6 block: prevents local ISP IPv6 from bypassing IPv4 tunnel rules.
 routing:
-  # "direct" = safe default (Rule mode). Only domains in proxy_groups go through tunnel.
-  # "proxy"  = global mode. ALL traffic through tunnel (not recommended with TUN).
-  default_action: "direct"
+  default_action: "direct"            # "direct" (Rule mode, safe) | "proxy" (Global)
+  block_ipv6: true                    # Strongly recommended to prevent IPv6 leaks
 
-  block_ipv6: true               # Block IPv6 to prevent leaks (strongly recommended)
-
-  # == Proxy Groups (v0.8.0+) ==
-  # Three hierarchical groups with containment: Claude Only ⊂ AI Services ⊂ Global Services
-  # Each larger group is a superset of the smaller ones.
-  # Toggle enabled: true/false to activate/deactivate groups.
-  # Advanced users: edit domains/process_names directly.
+  # Containment hierarchy: Claude Only ⊂ AI Services ⊂ Global Services
+  # Toggle `enabled: true/false` per group to match your workflow.
   proxy_groups:
     - name: "Claude Only"
       icon: "🤖"
-      enabled: true              # Always enabled — core use case
+      enabled: true                   # Core: Anthropic / Claude / Claude Code
       domains:
         - "anthropic.com"
         - "claude.ai"
+        - "claude.com"
+        - "claudeusercontent.com"
+        - "claudemcpclient.com"
         - "console.anthropic.com"
+        - "challenges.cloudflare.com"
       process_names:
         - "claude"
         - "claude.exe"
-        - "Claude.exe"             # Claude Desktop (Electron)
+        - "Claude.exe"                # Claude Desktop (Electron)
 
     - name: "AI Services"
       icon: "🧠"
-      enabled: true              # Recommended: covers all major AI coding tools
+      enabled: true                   # Recommended: Full AI coding & agent stack + OAuth lock
       domains:
-        # Includes all Claude domains (containment)
+        # Anthropic / Claude (superset of Claude Only)
         - "anthropic.com"
         - "claude.ai"
+        - "claude.com"
+        - "claudeusercontent.com"
+        - "claudemcpclient.com"
         - "console.anthropic.com"
-        # + Other AI services
+        # OpenAI / ChatGPT / Codex
         - "openai.com"
+        - "chatgpt.com"
         - "oai.azure.com"
+        - "oaistatic.com"
+        - "oaiusercontent.com"
+        # xAI / Grok
+        - "grok.com"
+        - "x.ai"
+        # Google Gemini / Antigravity / AI Studio / Cloud Code
+        - "gemini.google.com"
+        - "aistudio.google.com"
         - "generativelanguage.googleapis.com"
+        - "antigravity.google"
+        - "antigravity-unleash.goog"
+        - "cloudcode-pa.googleapis.com"
+        - "deepmind.google"
+        # AI IDEs & Coding Agents
         - "cursor.sh"
+        - "cursor.com"
+        - "windsurf.com"
+        - "codeium.com"
         - "api.github.com"
         - "copilot.github.com"
+        - "githubcopilot.com"
+        # AI Search & Inference Platforms
+        - "perplexity.ai"
+        - "openrouter.ai"
         - "huggingface.co"
         - "mistral.ai"
         - "groq.com"
-        - "perplexity.ai"
+        # OAuth & Anti-Bot Verification (MUST share the same residential exit IP)
+        - "challenges.cloudflare.com"
+        - "accounts.google.com"
+        - "oauth2.googleapis.com"
+        - "auth0.com"
+        - "clerk.com"
       process_names:
         - "claude"
         - "claude.exe"
-        - "Claude.exe"             # Claude Desktop
-        - "Code.exe"               # VS Code
+        - "Claude.exe"
+        - "Code.exe"
         - "code"
-        - "Cursor.exe"             # Cursor IDE
+        - "Cursor.exe"
         - "cursor"
 
     - name: "Global Services"
       icon: "🌏"
-      enabled: false             # OFF by default — high traffic, use on home broadband with caution
+      enabled: false                  # OFF by default — keep heavy media/dev traffic off home broadband
       domains:
-        # Includes all AI Services domains (containment)
+        # Superset of AI Services
         - "anthropic.com"
         - "claude.ai"
+        - "claude.com"
+        - "claudeusercontent.com"
+        - "claudemcpclient.com"
         - "console.anthropic.com"
         - "openai.com"
+        - "chatgpt.com"
         - "oai.azure.com"
+        - "oaistatic.com"
+        - "oaiusercontent.com"
+        - "grok.com"
+        - "x.ai"
+        - "gemini.google.com"
+        - "aistudio.google.com"
         - "generativelanguage.googleapis.com"
+        - "antigravity.google"
+        - "antigravity-unleash.goog"
+        - "cloudcode-pa.googleapis.com"
+        - "deepmind.google"
         - "cursor.sh"
+        - "cursor.com"
+        - "windsurf.com"
+        - "codeium.com"
         - "api.github.com"
         - "copilot.github.com"
+        - "githubcopilot.com"
+        - "perplexity.ai"
+        - "openrouter.ai"
         - "huggingface.co"
         - "mistral.ai"
         - "groq.com"
-        - "perplexity.ai"
-        # + General overseas sites
+        - "challenges.cloudflare.com"
+        - "accounts.google.com"
+        - "oauth2.googleapis.com"
+        - "auth0.com"
+        - "clerk.com"
+        # General overseas domains (prefer routing via VPS direct-out in dual-exit setups)
         - "google.com"
         - "youtube.com"
         - "github.com"
-        - "twitter.com"
         - "x.com"
         - "telegram.org"
         - "reddit.com"
         - "wikipedia.org"
-        - "medium.com"
       process_names:
         - "claude"
         - "claude.exe"
+        - "Claude.exe"
         - "Code.exe"
         - "code"
+        - "Cursor.exe"
+        - "cursor"
         - "chrome"
         - "chrome.exe"
         - "msedge.exe"
 
-  # Legacy fields (backward compatible, used only when proxy_groups is empty):
-  # proxy_domains:
-  #   - "anthropic.com"
-  #   - "claude.ai"
-  # proxy_processes:
-  #   - "Code.exe"
+  # Optional explicit bypass rules (always DIRECT):
+  # direct_domains:
+  #   - "internal.example.local"
+  # direct_processes:
+  #   - "WeChat.exe"
 
-# DNS Configuration
+# ------------------------------------------------------------------------------
+# 3. Encrypted DNS Configuration
+# ------------------------------------------------------------------------------
 dns:
-  fake_ip: true                              # Enable Fake-IP (TUN mode only, ignored in proxy mode)
-  fake_ipv4_range: "198.18.0.0/15"
-  remote_dns: "https://8.8.8.8/dns-query"   # Encrypted DoH through tunnel
+  fake_ip: true                       # Active in TUN mode only (auto-disabled in proxy mode)
+  fake_ipv4_range: "198.18.0.0/15"    # RFC 2544 benchmarking range for Fake-IP
+  remote_dns: "https://1.1.1.1/dns-query"
 
-# TUN Device Configuration
+# ------------------------------------------------------------------------------
+# 4. Local Inbound & Chain-Proxy Settings
+# ------------------------------------------------------------------------------
 tun:
-  mode: "proxy"      # "proxy" = safe SOCKS5 on 127.0.0.1:7891 (recommended, no admin needed)
-                     # "tun"   = system-wide capture (requires admin; use with caution)
-  listen_port: 7891  # Only used in proxy mode
+  mode: "proxy"                       # "proxy" = SOCKS5+HTTP on localhost (safe default, no admin)
+                                      # "tun"   = system-wide L3 capture (requires admin/root)
+  listen_port: 7891                   # Local mixed port when mode == "proxy"
   auto_mtu: true
 
-  # Chain Proxy (Clash Verge integration):
-  # If your ISP blocks direct UDP to the Hy2 server, route through an existing
-  # Clash proxy group. Set this to the group name that has working overseas access.
-  # dialer_proxy: "国外流量"
+  # Optional Clash Verge chain-proxy (dialer-proxy):
+  # Route Hysteria2 UDP through an existing Clash relay group if your ISP throttles direct UDP.
+  # dialer_proxy: "<YOUR_RELAY_GROUP_NAME>"
 
-  # Bind Interface: Force outbound through a specific NIC when coexisting with
-  # another TUN adapter (e.g., Clash Verge's TUN).
-  # bind_interface: "WLAN"
+  # Optional NIC binding:
+  # Force outbound packets onto a physical interface (e.g. "WLAN", "Ethernet", "en0")
+  # when coexisting with another TUN adapter.
+  # bind_interface: "<YOUR_PHYSICAL_NIC>"
