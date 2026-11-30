@@ -1,6 +1,7 @@
 package security
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -9,15 +10,22 @@ import (
 
 func TestKillSwitch_StateMachine(t *testing.T) {
 	// 1. Mock the OS hooks to prevent actual firewall changes and track calls
-	blockCalls := 0
-	restoreCalls := 0
+	origBlock := execBlockTraffic
+	origRestore := execRestoreRouting
+	t.Cleanup(func() {
+		execBlockTraffic = origBlock
+		execRestoreRouting = origRestore
+	})
+
+	var blockCalls atomic.Int32
+	var restoreCalls atomic.Int32
 
 	execBlockTraffic = func() error {
-		blockCalls++
+		blockCalls.Add(1)
 		return nil
 	}
 	execRestoreRouting = func() error {
-		restoreCalls++
+		restoreCalls.Add(1)
 		return nil
 	}
 
@@ -26,10 +34,11 @@ func TestKillSwitch_StateMachine(t *testing.T) {
 	ks.interval = 50 * time.Millisecond // fast testing
 	ks.maxFailures = 3
 
-	probeStatus := probe.StatusOnline
+	var probeStatus atomic.Int32
+	probeStatus.Store(int32(probe.StatusOnline))
 	ks.probeFunc = func(server string, port int, sni string) *probe.HealthResult {
 		return &probe.HealthResult{
-			Status: probeStatus,
+			Status: probe.HealthStatus(probeStatus.Load()),
 			RTT:    10 * time.Millisecond,
 		}
 	}
@@ -41,15 +50,16 @@ func TestKillSwitch_StateMachine(t *testing.T) {
 
 	// 4. Arm the KillSwitch
 	ks.Arm()
+	defer ks.Disarm()
 	if ks.Status().State != KillSwitchArmed {
 		t.Errorf("Expected state to be Armed, got %s", ks.Status().State)
 	}
 
 	// 5. Trigger failures up to maxFailures
-	probeStatus = probe.StatusOffline
+	probeStatus.Store(int32(probe.StatusOffline))
 
 	// Wait for failures to accumulate and trip the switch
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(250 * time.Millisecond)
 
 	ks.mu.RLock()
 	state := ks.state
@@ -59,15 +69,15 @@ func TestKillSwitch_StateMachine(t *testing.T) {
 	if state != KillSwitchTripped {
 		t.Errorf("Expected state to be Tripped after 3 failures, got %s with %d fails", state, fails)
 	}
-	if blockCalls != 1 {
-		t.Errorf("Expected exact 1 blockAllTraffic call, got %d", blockCalls)
+	if got := blockCalls.Load(); got != 1 {
+		t.Errorf("Expected exact 1 blockAllTraffic call, got %d", got)
 	}
 
 	// 6. Recover node health
-	probeStatus = probe.StatusOnline
+	probeStatus.Store(int32(probe.StatusOnline))
 
 	// Wait for recovery
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(150 * time.Millisecond)
 
 	ks.mu.RLock()
 	state = ks.state
@@ -76,8 +86,8 @@ func TestKillSwitch_StateMachine(t *testing.T) {
 	if state != KillSwitchArmed {
 		t.Errorf("Expected state to recover to Armed, got %s", state)
 	}
-	if restoreCalls != 1 {
-		t.Errorf("Expected exact 1 restoreRouting call, got %d", restoreCalls)
+	if got := restoreCalls.Load(); got != 1 {
+		t.Errorf("Expected exact 1 restoreRouting call, got %d", got)
 	}
 
 	// 7. Disarm cleans up
