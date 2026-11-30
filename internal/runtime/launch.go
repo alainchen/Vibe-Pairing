@@ -7,9 +7,9 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/config"
-	"github.com/AlainChen/vibe-pairing/internal/probe"
-	"github.com/AlainChen/vibe-pairing/internal/security"
+	"github.com/alainchen/vibe-pairing/internal/config"
+	"github.com/alainchen/vibe-pairing/internal/probe"
+	"github.com/alainchen/vibe-pairing/internal/security"
 )
 
 // ensureSingBoxFunc is the function used to check/download sing-box.

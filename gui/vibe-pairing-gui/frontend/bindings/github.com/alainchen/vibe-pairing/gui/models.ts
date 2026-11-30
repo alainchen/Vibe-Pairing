@@ -126,6 +126,10 @@ export class ConnectionStatus {
     "isp": string;
     "country": string;
     "city": string;
+    "region": string;
+    "asn": string;
+    "timezone": string;
+    "loc": string;
     "rtt_ms": number;
     "uptime": string;
     "pid": number;
@@ -147,6 +151,18 @@ export class ConnectionStatus {
         if (!("city" in $$source)) {
             this["city"] = "";
         }
+        if (!("region" in $$source)) {
+            this["region"] = "";
+        }
+        if (!("asn" in $$source)) {
+            this["asn"] = "";
+        }
+        if (!("timezone" in $$source)) {
+            this["timezone"] = "";
+        }
+        if (!("loc" in $$source)) {
+            this["loc"] = "";
+        }
         if (!("rtt_ms" in $$source)) {
             this["rtt_ms"] = 0;
         }
@@ -166,6 +182,86 @@ export class ConnectionStatus {
     static createFrom($$source: any = {}): ConnectionStatus {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new ConnectionStatus($$parsedSource as Partial<ConnectionStatus>);
+    }
+}
+
+/**
+ * DiagnosticResult is a single diagnostic test result.
+ */
+export class DiagnosticResult {
+    "name": string;
+
+    /**
+     * "ok", "fail", "warn"
+     */
+    "status": string;
+    "detail": string;
+    "duration_ms": number;
+
+    /** Creates a new DiagnosticResult instance. */
+    constructor($$source: Partial<DiagnosticResult> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = "";
+        }
+        if (!("duration_ms" in $$source)) {
+            this["duration_ms"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DiagnosticResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DiagnosticResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DiagnosticResult($$parsedSource as Partial<DiagnosticResult>);
+    }
+}
+
+/**
+ * DomainTestResult is the result of a single domain connectivity test.
+ */
+export class DomainTestResult {
+    "domain": string;
+
+    /**
+     * "ok", "fail"
+     */
+    "status": string;
+
+    /**
+     * ms, -1 if failed
+     */
+    "latency": number;
+
+    /** Creates a new DomainTestResult instance. */
+    constructor($$source: Partial<DomainTestResult> = {}) {
+        if (!("domain" in $$source)) {
+            this["domain"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("latency" in $$source)) {
+            this["latency"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DomainTestResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DomainTestResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DomainTestResult($$parsedSource as Partial<DomainTestResult>);
     }
 }
 
@@ -234,6 +330,58 @@ export class KillSwitchInfo {
 }
 
 /**
+ * NetworkCheck describes the result of a network environment check.
+ */
+export class NetworkCheck {
+    "public_ip": string;
+    "local_ip": string;
+    "behind_nat": boolean;
+
+    /**
+     * "none", "full-cone", "symmetric", "unknown"
+     */
+    "nat_type": string;
+    "udp_reachable": boolean;
+    "upnp_available": boolean;
+    "detail": string;
+
+    /** Creates a new NetworkCheck instance. */
+    constructor($$source: Partial<NetworkCheck> = {}) {
+        if (!("public_ip" in $$source)) {
+            this["public_ip"] = "";
+        }
+        if (!("local_ip" in $$source)) {
+            this["local_ip"] = "";
+        }
+        if (!("behind_nat" in $$source)) {
+            this["behind_nat"] = false;
+        }
+        if (!("nat_type" in $$source)) {
+            this["nat_type"] = "";
+        }
+        if (!("udp_reachable" in $$source)) {
+            this["udp_reachable"] = false;
+        }
+        if (!("upnp_available" in $$source)) {
+            this["upnp_available"] = false;
+        }
+        if (!("detail" in $$source)) {
+            this["detail"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new NetworkCheck instance from a string or object.
+     */
+    static createFrom($$source: any = {}): NetworkCheck {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new NetworkCheck($$parsedSource as Partial<NetworkCheck>);
+    }
+}
+
+/**
  * NodeConfig represents a simplified server config for the frontend.
  */
 export class NodeConfig {
@@ -241,7 +389,16 @@ export class NodeConfig {
     "port": number;
     "password": string;
     "sni": string;
+
+    /**
+     * Mode: "proxy" (default, SOCKS5+HTTP, no admin needed) or "tun" (system-wide, requires admin)
+     */
     "mode": string;
+
+    /**
+     * ProxyDomains: domains routed through the tunnel (TUN mode, default action = direct)
+     */
+    "proxy_domains"?: string[];
 
     /** Creates a new NodeConfig instance. */
     constructor($$source: Partial<NodeConfig> = {}) {
@@ -268,7 +425,11 @@ export class NodeConfig {
      * Creates a new NodeConfig instance from a string or object.
      */
     static createFrom($$source: any = {}): NodeConfig {
+        const $$createField5_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("proxy_domains" in $$parsedSource) {
+            $$parsedSource["proxy_domains"] = $$createField5_0($$parsedSource["proxy_domains"]);
+        }
         return new NodeConfig($$parsedSource as Partial<NodeConfig>);
     }
 }
@@ -276,3 +437,4 @@ export class NodeConfig {
 // Private type creation functions
 const $$createType0 = AuditItem.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $Create.Array($Create.Any);

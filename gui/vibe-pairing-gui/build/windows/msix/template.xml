@@ -10,13 +10,13 @@
     <Installer
         Path="vibe-pairing-gui.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\AlainChen\Vibe-Pairing">
+        InstallLocation="C:\Program Files\alainchen\Vibe-Pairing">
     </Installer>
     <PackageInformation
         PackageName="Vibe-Pairing"
         PackageDisplayName="Vibe-Pairing"
-        PublisherName="CN=AlainChen"
-        PublisherDisplayName="AlainChen"
+        PublisherName="CN=alainchen"
+        PublisherDisplayName="alainchen"
         Version="0.3.0.0"
         PackageDescription="Secure Nested Proxy Tunnel">
         <Capabilities>
@@ -42,7 +42,7 @@
         <Properties>
             <Framework>false</Framework>
             <DisplayName>Vibe-Pairing</DisplayName>
-            <PublisherDisplayName>AlainChen</PublisherDisplayName>
+            <PublisherDisplayName>alainchen</PublisherDisplayName>
             <Description>Secure Nested Proxy Tunnel</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>

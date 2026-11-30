@@ -16,10 +16,10 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/AlainChen/vibe-pairing/internal/config"
-	"github.com/AlainChen/vibe-pairing/internal/probe"
-	"github.com/AlainChen/vibe-pairing/internal/runtime"
-	"github.com/AlainChen/vibe-pairing/internal/security"
+	"github.com/alainchen/vibe-pairing/internal/config"
+	"github.com/alainchen/vibe-pairing/internal/probe"
+	"github.com/alainchen/vibe-pairing/internal/runtime"
+	"github.com/alainchen/vibe-pairing/internal/security"
 )
 
 // App is the Wails v3 service binding.

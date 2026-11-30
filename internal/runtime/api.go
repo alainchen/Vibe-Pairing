@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/AlainChen/vibe-pairing/internal/probe"
-	"github.com/AlainChen/vibe-pairing/internal/security"
+	"github.com/alainchen/vibe-pairing/internal/probe"
+	"github.com/alainchen/vibe-pairing/internal/security"
 )
 
 // API provides a JSON-RPC interface over stdin/stdout for headless mode (`vibe api`).

@@ -8,7 +8,7 @@
     !define INFO_PROJECTNAME "vibe-pairing-gui"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "AlainChen"
+    !define INFO_COMPANYNAME "alainchen"
 !endif
 !ifndef INFO_PRODUCTNAME
     !define INFO_PRODUCTNAME "Vibe-Pairing"

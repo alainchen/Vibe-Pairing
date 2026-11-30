@@ -1,4 +1,4 @@
-module github.com/AlainChen/vibe-pairing
+module github.com/alainchen/vibe-pairing
 
 go 1.26.1
 

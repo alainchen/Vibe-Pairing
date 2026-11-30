@@ -9,13 +9,13 @@
   
   <Identity 
     Name="com.alainchen.vibepairing"
-    Publisher="CN=AlainChen"
+    Publisher="CN=alainchen"
     Version="0.3.0.0" 
     ProcessorArchitecture="x64" />
   
   <Properties>
     <DisplayName>Vibe-Pairing</DisplayName>
-    <PublisherDisplayName>AlainChen</PublisherDisplayName>
+    <PublisherDisplayName>alainchen</PublisherDisplayName>
     <Description>Secure Nested Proxy Tunnel</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>

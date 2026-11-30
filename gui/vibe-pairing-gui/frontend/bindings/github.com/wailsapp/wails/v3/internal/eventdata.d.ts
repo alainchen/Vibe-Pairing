@@ -7,7 +7,7 @@ import type { Events } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import type * as main$0 from "../../../../AlainChen/vibe-pairing/gui/models.js";
+import type * as main$0 from "../../../../alainchen/vibe-pairing/gui/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {

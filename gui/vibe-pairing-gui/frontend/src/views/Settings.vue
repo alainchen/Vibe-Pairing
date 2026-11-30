@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { GetSettings, SaveSettings, GetAppInfo, GetKillSwitchStatus } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import { GetSettings, SaveSettings, GetAppInfo, GetKillSwitchStatus } from '../../bindings/github.com/alainchen/vibe-pairing/gui/app'
 
 const { t, locale } = useI18n()
 
@@ -152,7 +152,7 @@ onMounted(() => {
         <div><strong style="color: var(--text-primary);">Vibe-Pairing</strong> v{{ appVersion }}</div>
         <div>Secure Nested Proxy Tunnel</div>
         <div style="margin-top: 8px; color: var(--text-muted);">
-           github.com/AlainChen/Vibe-Pairing
+           github.com/alainchen/Vibe-Pairing
         </div>
         <div style="margin-top: 4px; color: var(--text-muted); font-size: 11px;">
            Wails v3 + Vue3 + Go {{ appGo }} | MIT License

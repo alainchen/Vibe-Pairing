@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/probe"
+	"github.com/alainchen/vibe-pairing/internal/probe"
 )
 
 func TestKillSwitch_StateMachine(t *testing.T) {

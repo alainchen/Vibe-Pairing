@@ -11,7 +11,7 @@ Routes traffic through a trusted friend's Hysteria2 node (QUIC/UDP).
 1. **Clash Verge mode**: `App → Clash TUN → vibe-pairing group → Hy2 (dialer-proxy) → Friend's Server → Internet`
 2. **Standalone mode**: `App → sing-box (TUN or SOCKS5 proxy) → Hysteria2 → Friend's Server → Internet`
 
-**Repo**: `github.com/AlainChen/Vibe-Pairing` | **Go** 1.26.1 | **Wails** v3 | **Latest**: v0.7.2 (2026-04-11)
+**Repo**: `github.com/alainchen/Vibe-Pairing` | **Go** 1.26.1 | **Wails** v3 | **Latest**: v0.7.2 (2026-04-11)
 
 ---
 

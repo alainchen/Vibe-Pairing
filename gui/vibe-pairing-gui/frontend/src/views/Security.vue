@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RunSecurityAudit } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import { RunSecurityAudit } from '../../bindings/github.com/alainchen/vibe-pairing/gui/app'
 
 const { t } = useI18n()
 

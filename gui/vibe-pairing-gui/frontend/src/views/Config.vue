@@ -5,7 +5,7 @@ import {
   SaveConfig, LoadConfig, ImportVideLink, ExportVideLink,
   CheckHealth, GenerateConfig, OpenFirewall, CheckNetworkEnvironment,
   TestDomains, GetDefaultProxyDomains
-} from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+} from '../../bindings/github.com/alainchen/vibe-pairing/gui/app'
 
 const { t } = useI18n()
 

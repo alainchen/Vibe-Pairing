@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/config"
-	"github.com/AlainChen/vibe-pairing/internal/sysutil"
+	"github.com/alainchen/vibe-pairing/internal/config"
+	"github.com/alainchen/vibe-pairing/internal/sysutil"
 )
 
 // TunnelState represents the current tunnel lifecycle state.

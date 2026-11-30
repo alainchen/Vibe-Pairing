@@ -27,14 +27,14 @@ Open <https://ipinfo.io> in a browser and note your IP address.
 
 ## Step 1: Download Vibe CLI
 
-Download the latest release from [GitHub Releases](https://github.com/AlainChen/Vibe-Pairing/releases/latest).
+Download the latest release from [GitHub Releases](https://github.com/alainchen/Vibe-Pairing/releases/latest).
 
 **Windows:** Download `vibe-windows-amd64.exe` and `sing-box-windows-amd64.exe`. Place both in `C:\vibe\`.
 
 **Linux:**
 
 ```bash
-curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/latest/download/vibe-linux-amd64 \
+curl -fsSL https://github.com/alainchen/Vibe-Pairing/releases/latest/download/vibe-linux-amd64 \
   -o /usr/local/bin/vibe
 chmod +x /usr/local/bin/vibe
 ```

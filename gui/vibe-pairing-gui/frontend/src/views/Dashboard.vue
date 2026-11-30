@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Events } from '@wailsio/runtime'
-import { GetConnectionStatus, StartTunnel, StopTunnel, LoadConfig, GetAppInfo, CheckHealth } from '../../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import { GetConnectionStatus, StartTunnel, StopTunnel, LoadConfig, GetAppInfo, CheckHealth } from '../../bindings/github.com/alainchen/vibe-pairing/gui/app'
 import TrafficChart from '../components/TrafficChart.vue'
 
 const { t } = useI18n()

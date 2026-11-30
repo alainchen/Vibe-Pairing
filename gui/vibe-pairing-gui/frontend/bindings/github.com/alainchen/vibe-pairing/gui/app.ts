@@ -29,6 +29,15 @@ export function CheckHealth(server: string, port: number, sni: string): $Cancell
 }
 
 /**
+ * CheckNetworkEnvironment detects NAT type, public IP, and UDP reachability.
+ */
+export function CheckNetworkEnvironment(port: number): $CancellablePromise<$models.NetworkCheck> {
+    return $Call.ByID(722774128, port).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * ExportVideLink encodes current config as a shareable vide:// link.
  */
 export function ExportVideLink(node: $models.NodeConfig): $CancellablePromise<[string, string]> {
@@ -36,11 +45,20 @@ export function ExportVideLink(node: $models.NodeConfig): $CancellablePromise<[s
 }
 
 /**
+ * GenerateConfig creates a proxy configuration in the specified format.
+ * format: "singbox", "clash", or "merge"
+ * mergePath: path to existing Clash config to merge into (only for "merge" mode)
+ */
+export function GenerateConfig(node: $models.NodeConfig, format: string, mergePath: string): $CancellablePromise<[string, string]> {
+    return $Call.ByID(1844640036, node, format, mergePath);
+}
+
+/**
  * GetAppInfo returns version and build info.
  */
 export function GetAppInfo(): $CancellablePromise<{ [_ in string]?: string }> {
     return $Call.ByID(713661858).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -49,7 +67,7 @@ export function GetAppInfo(): $CancellablePromise<{ [_ in string]?: string }> {
  */
 export function GetConnectionStatus(): $CancellablePromise<$models.ConnectionStatus> {
     return $Call.ByID(1041368369).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -61,11 +79,21 @@ export function GetCurrentTime(): $CancellablePromise<string> {
 }
 
 /**
+ * GetDefaultProxyDomains returns the built-in AI service domain list.
+ * Frontend uses this to populate the proxy domains editor.
+ */
+export function GetDefaultProxyDomains(): $CancellablePromise<string[]> {
+    return $Call.ByID(3083052325).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * GetKillSwitchStatus returns current kill switch state.
  */
 export function GetKillSwitchStatus(): $CancellablePromise<$models.KillSwitchInfo> {
     return $Call.ByID(3203252489).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -74,7 +102,7 @@ export function GetKillSwitchStatus(): $CancellablePromise<$models.KillSwitchInf
  */
 export function GetSettings(): $CancellablePromise<$models.AppSettings> {
     return $Call.ByID(2554697378).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType6($result);
     });
 }
 
@@ -83,7 +111,7 @@ export function GetSettings(): $CancellablePromise<$models.AppSettings> {
  */
 export function ImportVideLink(code: string): $CancellablePromise<[$models.NodeConfig, string]> {
     return $Call.ByID(4013086970, code).then(($result: any) => {
-        $result[0] = $$createType5($result[0]);
+        $result[0] = $$createType7($result[0]);
         return $result;
     });
 }
@@ -93,7 +121,41 @@ export function ImportVideLink(code: string): $CancellablePromise<[$models.NodeC
  */
 export function LoadConfig(): $CancellablePromise<$models.NodeConfig> {
     return $Call.ByID(2822453907).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
+    });
+}
+
+/**
+ * OpenFirewall adds Windows firewall rules for Hysteria2 UDP.
+ */
+export function OpenFirewall(port: number): $CancellablePromise<string> {
+    return $Call.ByID(3000051237, port);
+}
+
+/**
+ * PingHost measures TCP latency to a host:port.
+ */
+export function PingHost(host: string, port: number): $CancellablePromise<$models.DiagnosticResult> {
+    return $Call.ByID(62773099, host, port).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
+ * ResolveDNS resolves a hostname and returns the IPs.
+ */
+export function ResolveDNS(hostname: string): $CancellablePromise<$models.DiagnosticResult> {
+    return $Call.ByID(2397672446, hostname).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
+ * RunDiagnostics executes a comprehensive network diagnostic suite.
+ */
+export function RunDiagnostics(server: string, port: number, sni: string): $CancellablePromise<$models.DiagnosticResult[]> {
+    return $Call.ByID(2699851162, server, port, sni).then(($result: any) => {
+        return $$createType9($result);
     });
 }
 
@@ -102,7 +164,7 @@ export function LoadConfig(): $CancellablePromise<$models.NodeConfig> {
  */
 export function RunSecurityAudit(): $CancellablePromise<$models.AuditResult> {
     return $Call.ByID(1423736379).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType10($result);
     });
 }
 
@@ -141,11 +203,37 @@ export function StopTunnel(): $CancellablePromise<string> {
     return $Call.ByID(956285503);
 }
 
+/**
+ * TestDomains concurrently tests HTTP(S) latency for a list of domains.
+ * When useTunnel=true, requests are routed through SOCKS5 proxy on :7891 (proxy mode).
+ * Used for the Clash Verge-style connectivity test panel.
+ */
+export function TestDomains(domains: string[], useTunnel: boolean): $CancellablePromise<$models.DomainTestResult[]> {
+    return $Call.ByID(2280881054, domains, useTunnel).then(($result: any) => {
+        return $$createType12($result);
+    });
+}
+
+/**
+ * TestEndpoint tests HTTP(S) reachability from the current network.
+ */
+export function TestEndpoint(url: string): $CancellablePromise<$models.DiagnosticResult> {
+    return $Call.ByID(1006233284, url).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.HealthResult.createFrom;
-const $$createType1 = $Create.Map($Create.Any, $Create.Any);
-const $$createType2 = $models.ConnectionStatus.createFrom;
-const $$createType3 = $models.KillSwitchInfo.createFrom;
-const $$createType4 = $models.AppSettings.createFrom;
-const $$createType5 = $models.NodeConfig.createFrom;
-const $$createType6 = $models.AuditResult.createFrom;
+const $$createType1 = $models.NetworkCheck.createFrom;
+const $$createType2 = $Create.Map($Create.Any, $Create.Any);
+const $$createType3 = $models.ConnectionStatus.createFrom;
+const $$createType4 = $Create.Array($Create.Any);
+const $$createType5 = $models.KillSwitchInfo.createFrom;
+const $$createType6 = $models.AppSettings.createFrom;
+const $$createType7 = $models.NodeConfig.createFrom;
+const $$createType8 = $models.DiagnosticResult.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = $models.AuditResult.createFrom;
+const $$createType11 = $models.DomainTestResult.createFrom;
+const $$createType12 = $Create.Array($$createType11);

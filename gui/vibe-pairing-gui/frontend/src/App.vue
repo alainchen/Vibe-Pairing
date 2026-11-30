@@ -8,7 +8,7 @@ import Logs from './views/Logs.vue'
 import Settings from './views/Settings.vue'
 import Debug from './views/Debug.vue'
 import Toast from './components/Toast.vue'
-import { GetAppInfo } from '../bindings/github.com/AlainChen/vibe-pairing/gui/app'
+import { GetAppInfo } from '../bindings/github.com/alainchen/vibe-pairing/gui/app'
 
 const { t } = useI18n()
 

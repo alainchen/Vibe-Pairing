@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/probe"
+	"github.com/alainchen/vibe-pairing/internal/probe"
 )
 
 // KillSwitchState represents the kill switch status.

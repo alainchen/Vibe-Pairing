@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/sysutil"
+	"github.com/alainchen/vibe-pairing/internal/sysutil"
 )
 
 // AuditResult holds the complete security audit result.

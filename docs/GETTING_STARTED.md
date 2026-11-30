@@ -13,7 +13,7 @@
 SSH into your VPS and run:
 
 ```bash
-git clone https://github.com/AlainChen/Vibe-Pairing.git
+git clone https://github.com/alainchen/Vibe-Pairing.git
 cd Vibe-Pairing/server
 chmod +x deploy-multi.sh
 ./deploy-multi.sh
@@ -28,7 +28,7 @@ This installs Hysteria2 in Docker and generates a config. Note the **server IP**
 ## Step 2: Install Client
 
 ```bash
-git clone https://github.com/AlainChen/Vibe-Pairing.git
+git clone https://github.com/alainchen/Vibe-Pairing.git
 cd Vibe-Pairing
 go build -o vibe ./cmd/vibe/
 ```

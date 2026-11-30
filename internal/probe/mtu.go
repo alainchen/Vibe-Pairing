@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/sysutil"
+	"github.com/alainchen/vibe-pairing/internal/sysutil"
 )
 
 // MTUResult holds the results of an MTU probe.

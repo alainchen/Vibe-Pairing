@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/AlainChen/vibe-pairing/internal/config"
-	"github.com/AlainChen/vibe-pairing/internal/probe"
-	vibrt "github.com/AlainChen/vibe-pairing/internal/runtime"
-	"github.com/AlainChen/vibe-pairing/internal/security"
-	vibeServer "github.com/AlainChen/vibe-pairing/internal/server"
+	"github.com/alainchen/vibe-pairing/internal/config"
+	"github.com/alainchen/vibe-pairing/internal/probe"
+	vibrt "github.com/alainchen/vibe-pairing/internal/runtime"
+	"github.com/alainchen/vibe-pairing/internal/security"
+	vibeServer "github.com/alainchen/vibe-pairing/internal/server"
 
 	"golang.org/x/net/proxy"
 	"gopkg.in/yaml.v3"

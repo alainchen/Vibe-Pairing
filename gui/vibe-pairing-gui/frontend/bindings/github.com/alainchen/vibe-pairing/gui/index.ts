@@ -11,7 +11,10 @@ export {
     AuditItem,
     AuditResult,
     ConnectionStatus,
+    DiagnosticResult,
+    DomainTestResult,
     HealthResult,
     KillSwitchInfo,
+    NetworkCheck,
     NodeConfig
 } from "./models.js";

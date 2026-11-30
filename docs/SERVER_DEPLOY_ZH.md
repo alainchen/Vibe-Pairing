@@ -27,14 +27,14 @@
 
 ## 第一步：下载 Vibe CLI
 
-从 [GitHub Releases（最新版）](https://github.com/AlainChen/Vibe-Pairing/releases/latest) 下载最新版本。
+从 [GitHub Releases（最新版）](https://github.com/alainchen/Vibe-Pairing/releases/latest) 下载最新版本。
 
 **Windows：** 下载 `vibe-windows-amd64.exe` 和 `sing-box-windows-amd64.exe`，将两个文件放入 `C:\vibe\` 目录。
 
 **Linux：**
 
 ```bash
-curl -fsSL https://github.com/AlainChen/Vibe-Pairing/releases/latest/download/vibe-linux-amd64 \
+curl -fsSL https://github.com/alainchen/Vibe-Pairing/releases/latest/download/vibe-linux-amd64 \
   -o /usr/local/bin/vibe
 chmod +x /usr/local/bin/vibe
 ```
