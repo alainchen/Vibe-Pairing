@@ -15,17 +15,17 @@
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
-# 1. Private Residential Exit Node (L2)
+# 1. Dedicated Egress Node (L2)
 # ------------------------------------------------------------------------------
-# Replace placeholders below with your own server details (RFC 2606 example host).
+# Replace placeholders below with your own endpoint details (RFC 2606 example host).
 private_node:
   server: "your-node.example.com"     # Replace with your server domain or IP
-  port: 443                           # Hysteria2 UDP port
+  port: 443                           # Remote UDP port
   password: "<CHANGE_ME_PASSWORD>"    # Replace with a high-entropy password
-  protocol: "hysteria2"               # Protocol: hysteria2 | tuic
-  sni: "www.microsoft.com"            # TLS SNI masquerade domain
-  insecure: true                      # Set false if using an ACME/CA-signed cert
-  # port_hopping: "20000-30000"       # Optional UDP port hopping range
+  protocol: "hysteria2"               # Transport protocol identifier
+  sni: "www.microsoft.com"            # TLS server name (SNI)
+  insecure: true                      # Set false if using a CA-signed certificate
+  # port_hopping: "20000-30000"       # Optional UDP port range
 
 # ------------------------------------------------------------------------------
 # 2. Anti-Risk Routing Configuration
@@ -201,8 +201,8 @@ tun:
   listen_port: 7891                   # Local mixed port when mode == "proxy"
   auto_mtu: true
 
-  # Optional Clash Verge chain-proxy (dialer-proxy):
-  # Route Hysteria2 UDP through an existing Clash relay group if your ISP throttles direct UDP.
+  # Optional relay chaining (dialer-proxy):
+  # Route outbound UDP through an existing local relay group if direct UDP is unavailable.
   # dialer_proxy: "<YOUR_RELAY_GROUP_NAME>"
 
   # Optional NIC binding:
