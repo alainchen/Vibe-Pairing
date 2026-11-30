@@ -37,8 +37,17 @@ func main() {
 	case "generate":
 		cmdGenerate()
 	case "probe":
-		if len(os.Args) > 2 && os.Args[2] == "ai" {
-			cmdProbeAI()
+		if len(os.Args) > 2 {
+			switch os.Args[2] {
+			case "ai":
+				cmdProbeAI()
+			case "matrix":
+				cmdProbeMatrix()
+			case "audit":
+				cmdProbeAudit()
+			default:
+				cmdProbe()
+			}
 		} else {
 			cmdProbe()
 		}
@@ -115,6 +124,8 @@ Examples:
   vibe probe --target 8.8.8.8
   vibe probe ai                            # test AI services directly
   vibe probe ai --via-tunnel               # test through SOCKS5 :7891
+  vibe probe matrix                        # probe all Clash/Mihomo relay x protocol paths
+  vibe probe audit                         # verify AI/OAuth exit IP consistency & dual-exit split
   vibe clash status                          # check Clash Verge integration
   vibe clash inject                          # inject VP into Clash Verge
   vibe clash remove                          # remove VP from Clash Verge
@@ -245,7 +256,7 @@ func cmdProbe() {
 func cmdProbeAI() {
 	viaTunnel := false
 	bothModes := false
-	proxyAddr := "127.0.0.1:7891"
+	proxyAddr := ""
 
 	args := os.Args[3:] // skip "vibe probe ai"
 	for i := 0; i < len(args); i++ {
@@ -263,13 +274,27 @@ func cmdProbeAI() {
 		}
 	}
 
+	if proxyAddr == "" {
+		if rtInfo, err := probe.DiscoverClashRuntime(); err == nil && rtInfo.MixedPort > 0 {
+			proxyAddr = rtInfo.ProxyAddr()
+		} else {
+			proxyAddr = "127.0.0.1:7891"
+		}
+	}
+
 	type aiTarget struct{ Domain, Label string }
 	targets := []aiTarget{
 		{"anthropic.com", "Claude (Anthropic)"},
-		{"claude.ai", "Claude.ai (OAuth login)"},
-		{"openai.com", "ChatGPT (OpenAI)"},
-		{"generativelanguage.googleapis.com", "Gemini (Google)"},
-		{"cursor.sh", "Cursor AI"},
+		{"claude.ai", "Claude.ai (Web / OAuth)"},
+		{"openai.com", "OpenAI API"},
+		{"chatgpt.com", "ChatGPT (OpenAI)"},
+		{"grok.com", "Grok (xAI)"},
+		{"x.ai", "xAI API"},
+		{"cursor.com", "Cursor IDE"},
+		{"antigravity.google", "Google Antigravity"},
+		{"gemini.google.com", "Google Gemini"},
+		{"aistudio.google.com", "Google AI Studio"},
+		{"generativelanguage.googleapis.com", "Gemini API"},
 		{"api.github.com", "GitHub Copilot"},
 	}
 

@@ -223,16 +223,56 @@ var DefaultAIProxyDomains = []string{
 // Process rules (PROCESS-NAME) guarantee complete capture in TUN mode —
 // even if Claude connects to CDN endpoints outside anthropic.com.
 func DefaultProxyGroups() []ProxyGroup {
+	claudeDomains := []string{
+		"anthropic.com",
+		"claude.ai",
+		"claude.com",
+		"claudeusercontent.com",
+		"console.anthropic.com",
+	}
+	aiDomains := append(append([]string{}, claudeDomains...),
+		"openai.com",
+		"chatgpt.com",
+		"oai.azure.com",
+		"grok.com",
+		"x.ai",
+		"gemini.google.com",
+		"aistudio.google.com",
+		"generativelanguage.googleapis.com",
+		"antigravity.google",
+		"antigravity-unleash.goog",
+		"cloudcode-pa.googleapis.com",
+		"cursor.sh",
+		"cursor.com",
+		"api.github.com",
+		"copilot.github.com",
+		"huggingface.co",
+		"mistral.ai",
+		"groq.com",
+		"perplexity.ai",
+		// OAuth & anti-bot verification domains (keep on same exit IP as AI)
+		"challenges.cloudflare.com",
+		"accounts.google.com",
+		"oauth2.googleapis.com",
+	)
+	globalDomains := append(append([]string{}, aiDomains...),
+		"google.com",
+		"youtube.com",
+		"github.com",
+		"twitter.com",
+		"x.com",
+		"telegram.org",
+		"reddit.com",
+		"wikipedia.org",
+		"medium.com",
+	)
+
 	return []ProxyGroup{
 		{
 			Name:    "Claude Only",
 			Icon:    "🤖",
 			Enabled: true,
-			Domains: []string{
-				"anthropic.com",
-				"claude.ai",
-				"console.anthropic.com",
-			},
+			Domains: claudeDomains,
 			ProcessNames: []string{
 				"claude",
 				"claude.exe",
@@ -243,29 +283,14 @@ func DefaultProxyGroups() []ProxyGroup {
 			Name:    "AI Services",
 			Icon:    "🧠",
 			Enabled: true,
-			Domains: []string{
-				// Superset: includes Claude domains + other AI services
-				"anthropic.com",
-				"claude.ai",
-				"console.anthropic.com",
-				"openai.com",
-				"oai.azure.com",
-				"generativelanguage.googleapis.com",
-				"cursor.sh",
-				"api.github.com",
-				"copilot.github.com",
-				"huggingface.co",
-				"mistral.ai",
-				"groq.com",
-				"perplexity.ai",
-			},
+			Domains: aiDomains,
 			ProcessNames: []string{
 				"claude",
 				"claude.exe",
-				"Claude.exe",  // Claude Desktop
+				"Claude.exe", // Claude Desktop
 				"Code.exe",
 				"code",
-				"Cursor.exe",  // Cursor IDE
+				"Cursor.exe", // Cursor IDE
 				"cursor",
 			},
 		},
@@ -273,31 +298,7 @@ func DefaultProxyGroups() []ProxyGroup {
 			Name:    "Global Services",
 			Icon:    "🌏",
 			Enabled: false, // Disabled by default — high traffic, enable with caution
-			Domains: []string{
-				// Superset: includes all AI Services domains + general overseas sites
-				"anthropic.com",
-				"claude.ai",
-				"console.anthropic.com",
-				"openai.com",
-				"oai.azure.com",
-				"generativelanguage.googleapis.com",
-				"cursor.sh",
-				"api.github.com",
-				"copilot.github.com",
-				"huggingface.co",
-				"mistral.ai",
-				"groq.com",
-				"perplexity.ai",
-				"google.com",
-				"youtube.com",
-				"github.com",
-				"twitter.com",
-				"x.com",
-				"telegram.org",
-				"reddit.com",
-				"wikipedia.org",
-				"medium.com",
-			},
+			Domains: globalDomains,
 			ProcessNames: []string{
 				"claude",
 				"claude.exe",
