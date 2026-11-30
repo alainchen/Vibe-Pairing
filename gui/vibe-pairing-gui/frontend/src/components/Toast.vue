@@ -1,140 +1,96 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
-import { Events } from '@wailsio/runtime'
+import { useToast } from '../store/toast'
 
-export interface Toast {
-  id: number
-  type: 'success' | 'error' | 'warning' | 'info'
-  title: string
-  message: string
+const { toasts, dismiss } = useToast()
+
+const icons: Record<string, string> = {
+  success: '✓',
+  error: '✕',
+  warn: '!',
+  info: 'i',
 }
-
-const toasts = ref<Toast[]>([])
-let nextId = 0
-let unlistener: (() => void) | null = null
-
-function addToast(type: Toast['type'], title: string, message: string, duration = 4000) {
-  const id = nextId++
-  toasts.value.push({ id, type, title, message })
-  if (duration > 0) {
-    setTimeout(() => removeToast(id), duration)
-  }
-}
-
-function removeToast(id: number) {
-  toasts.value = toasts.value.filter(t => t.id !== id)
-}
-
-// Expose for parent components
-defineExpose({ addToast })
-
-const typeStyles: Record<string, { bg: string; icon: string }> = {
-  success: { bg: 'rgba(16, 185, 129, 0.15)', icon: '✅' },
-  error: { bg: 'rgba(239, 68, 68, 0.15)', icon: '❌' },
-  warning: { bg: 'rgba(245, 158, 11, 0.15)', icon: '⚠️' },
-  info: { bg: 'rgba(59, 130, 246, 0.15)', icon: 'ℹ️' },
-}
-
-onMounted(() => {
-  // Listen for toast events from Go backend
-  unlistener = Events.On("toast", (event: any) => {
-    const data = event.data[0]
-    addToast(data.type || 'info', data.title || '', data.message || '')
-  })
-})
-
-onUnmounted(() => {
-  if (unlistener) unlistener()
-})
 </script>
 
 <template>
-  <div class="toast-container">
+  <div class="toast-stack" aria-live="polite">
     <TransitionGroup name="toast">
       <div
-        v-for="toast in toasts"
-        :key="toast.id"
-        class="toast-item"
-        :style="{ background: typeStyles[toast.type].bg }"
-        @click="removeToast(toast.id)"
+        v-for="item in toasts"
+        :key="item.id"
+        :class="['toast-item', item.type]"
+        @click="dismiss(item.id)"
       >
-        <span class="toast-icon">{{ typeStyles[toast.type].icon }}</span>
-        <div class="toast-content">
-          <div class="toast-title" v-if="toast.title">{{ toast.title }}</div>
-          <div class="toast-message">{{ toast.message }}</div>
-        </div>
+        <span class="toast-icon">{{ icons[item.type] }}</span>
+        <span class="toast-msg">{{ item.message }}</span>
       </div>
     </TransitionGroup>
   </div>
 </template>
 
 <style scoped>
-.toast-container {
+.toast-stack {
   position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 9999;
+  right: 20px;
+  bottom: 44px;
+  z-index: 999;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 360px;
+  pointer-events: none;
 }
 
 .toast-item {
+  pointer-events: auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 240px;
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: 12.5px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
-.toast-item:hover {
-  transform: translateX(-4px);
-  border-color: rgba(255, 255, 255, 0.15);
-}
+.toast-item.success { border-left: 3px solid var(--success); }
+.toast-item.error { border-left: 3px solid var(--danger); }
+.toast-item.warn { border-left: 3px solid var(--warning); }
+.toast-item.info { border-left: 3px solid var(--accent); }
 
 .toast-icon {
-  font-size: 16px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
   flex-shrink: 0;
-  margin-top: 1px;
 }
 
-.toast-content {
-  flex: 1;
-  min-width: 0;
-}
+.toast-item.success .toast-icon { background: var(--success-glow); color: var(--success); }
+.toast-item.error .toast-icon { background: var(--danger-glow); color: var(--danger); }
+.toast-item.warn .toast-icon { background: var(--warning-glow); color: var(--warning); }
+.toast-item.info .toast-icon { background: var(--accent-glow); color: var(--accent); }
 
-.toast-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 2px;
-}
-
-.toast-message {
-  font-size: 12px;
-  color: var(--text-secondary);
+.toast-msg {
   line-height: 1.4;
+  word-break: break-word;
 }
 
-/* Animations */
-.toast-enter-active {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
+.toast-enter-active,
 .toast-leave-active {
-  transition: all 0.2s ease-in;
+  transition: all 0.2s ease;
 }
-.toast-enter-from {
-  opacity: 0;
-  transform: translateX(100px);
-}
+
+.toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(60px) scale(0.95);
+  transform: translateY(8px);
 }
 </style>

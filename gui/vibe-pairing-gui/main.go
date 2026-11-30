@@ -22,6 +22,7 @@ func init() {
 	application.RegisterEvent[string]("time")
 	application.RegisterEvent[ConnectionStatus]("tunnel_status_update")
 	application.RegisterEvent[string]("tunnel_log")
+	application.RegisterEvent[ActivityEvent]("activity_event")
 }
 
 // main function serves as the application's entry point. It initializes the application, creates a window,
@@ -49,7 +50,7 @@ func main() {
 		},
 	})
 
-	appService.SetWailsApp(app)
+	appService.setWailsApp(app)
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "Vibe-Pairing",

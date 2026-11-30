@@ -12,11 +12,13 @@ import * as main$0 from "../../../../alainchen/vibe-pairing/gui/models.js";
 
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
-        "tunnel_status_update": $$createType0,
+        "activity_event": $$createType0,
+        "tunnel_status_update": $$createType1,
     }));
 }
 
 // Private type creation functions
-const $$createType0 = main$0.ConnectionStatus.createFrom;
+const $$createType0 = main$0.ActivityEvent.createFrom;
+const $$createType1 = main$0.ConnectionStatus.createFrom;
 
 configure();

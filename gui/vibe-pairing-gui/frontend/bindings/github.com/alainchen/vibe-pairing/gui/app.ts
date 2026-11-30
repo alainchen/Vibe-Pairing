@@ -13,10 +13,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as application$0 from "../../../wailsapp/wails/v3/pkg/application/models.js";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -35,6 +31,13 @@ export function CheckNetworkEnvironment(port: number): $CancellablePromise<$mode
     return $Call.ByID(722774128, port).then(($result: any) => {
         return $$createType1($result);
     });
+}
+
+/**
+ * ExportStandaloneClash writes a minimal standalone YAML config to ~/.vibe-pairing/vibe-clash.yaml.
+ */
+export function ExportStandaloneClash(): $CancellablePromise<[string, string]> {
+    return $Call.ByID(1327614829);
 }
 
 /**
@@ -63,11 +66,30 @@ export function GetAppInfo(): $CancellablePromise<{ [_ in string]?: string }> {
 }
 
 /**
+ * GetClashIntegrationStatus checks local Clash Verge Rev installation and VP injection state.
+ */
+export function GetClashIntegrationStatus(): $CancellablePromise<$models.ClashIntegrationInfo> {
+    return $Call.ByID(2154937356).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * GetCompanionStatus returns the live unified status of both the local routing
+ * controller (Companion Mode) and the standalone sing-box tunnel.
+ */
+export function GetCompanionStatus(): $CancellablePromise<$models.CompanionStatus> {
+    return $Call.ByID(3320483161).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * GetConnectionStatus returns the current connection state.
  */
 export function GetConnectionStatus(): $CancellablePromise<$models.ConnectionStatus> {
     return $Call.ByID(1041368369).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -79,12 +101,11 @@ export function GetCurrentTime(): $CancellablePromise<string> {
 }
 
 /**
- * GetDefaultProxyDomains returns the built-in AI service domain list.
- * Frontend uses this to populate the proxy domains editor.
+ * GetDefaultProxyDomains returns the built-in modern AI + OAuth domain list.
  */
 export function GetDefaultProxyDomains(): $CancellablePromise<string[]> {
     return $Call.ByID(3083052325).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType6($result);
     });
 }
 
@@ -93,7 +114,7 @@ export function GetDefaultProxyDomains(): $CancellablePromise<string[]> {
  */
 export function GetKillSwitchStatus(): $CancellablePromise<$models.KillSwitchInfo> {
     return $Call.ByID(3203252489).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
     });
 }
 
@@ -102,7 +123,7 @@ export function GetKillSwitchStatus(): $CancellablePromise<$models.KillSwitchInf
  */
 export function GetSettings(): $CancellablePromise<$models.AppSettings> {
     return $Call.ByID(2554697378).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType8($result);
     });
 }
 
@@ -111,9 +132,16 @@ export function GetSettings(): $CancellablePromise<$models.AppSettings> {
  */
 export function ImportVideLink(code: string): $CancellablePromise<[$models.NodeConfig, string]> {
     return $Call.ByID(4013086970, code).then(($result: any) => {
-        $result[0] = $$createType7($result[0]);
+        $result[0] = $$createType9($result[0]);
         return $result;
     });
+}
+
+/**
+ * InjectClashConfig idempotently merges the saved node config into Clash Verge Rev's active subscription.
+ */
+export function InjectClashConfig(): $CancellablePromise<string> {
+    return $Call.ByID(776337223);
 }
 
 /**
@@ -121,7 +149,7 @@ export function ImportVideLink(code: string): $CancellablePromise<[$models.NodeC
  */
 export function LoadConfig(): $CancellablePromise<$models.NodeConfig> {
     return $Call.ByID(2822453907).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType9($result);
     });
 }
 
@@ -137,8 +165,15 @@ export function OpenFirewall(port: number): $CancellablePromise<string> {
  */
 export function PingHost(host: string, port: number): $CancellablePromise<$models.DiagnosticResult> {
     return $Call.ByID(62773099, host, port).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
+}
+
+/**
+ * RemoveClashConfig restores Clash Verge Rev's active subscription enhancement files from .bak backups.
+ */
+export function RemoveClashConfig(): $CancellablePromise<string> {
+    return $Call.ByID(3089757076);
 }
 
 /**
@@ -146,7 +181,7 @@ export function PingHost(host: string, port: number): $CancellablePromise<$model
  */
 export function ResolveDNS(hostname: string): $CancellablePromise<$models.DiagnosticResult> {
     return $Call.ByID(2397672446, hostname).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
 }
 
@@ -155,7 +190,25 @@ export function ResolveDNS(hostname: string): $CancellablePromise<$models.Diagno
  */
 export function RunDiagnostics(server: string, port: number, sni: string): $CancellablePromise<$models.DiagnosticResult[]> {
     return $Call.ByID(2699851162, server, port, sni).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType11($result);
+    });
+}
+
+/**
+ * RunExitConsistencyAudit runs the 4-layer multi-exit consistency & session audit.
+ */
+export function RunExitConsistencyAudit(): $CancellablePromise<$models.ConsistencyAuditResponse> {
+    return $Call.ByID(1627140753).then(($result: any) => {
+        return $$createType12($result);
+    });
+}
+
+/**
+ * RunMatrixProbe probes every relay x transport path via the local routing controller.
+ */
+export function RunMatrixProbe(groupFilter: string): $CancellablePromise<$models.MatrixProbeResponse> {
+    return $Call.ByID(2537022555, groupFilter).then(($result: any) => {
+        return $$createType13($result);
     });
 }
 
@@ -164,12 +217,12 @@ export function RunDiagnostics(server: string, port: number, sni: string): $Canc
  */
 export function RunSecurityAudit(): $CancellablePromise<$models.AuditResult> {
     return $Call.ByID(1423736379).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType14($result);
     });
 }
 
 /**
- * SaveConfig persists the server config to disk.
+ * SaveConfig persists the server config to disk with owner-only permissions.
  */
 export function SaveConfig(node: $models.NodeConfig): $CancellablePromise<string> {
     return $Call.ByID(3442292638, node);
@@ -180,13 +233,6 @@ export function SaveConfig(node: $models.NodeConfig): $CancellablePromise<string
  */
 export function SaveSettings(settings: $models.AppSettings): $CancellablePromise<string> {
     return $Call.ByID(1949631069, settings);
-}
-
-/**
- * SetWailsApp injects the main application pointer so the service can emit events.
- */
-export function SetWailsApp(app: application$0.App | null): $CancellablePromise<void> {
-    return $Call.ByID(543693278, app);
 }
 
 /**
@@ -204,22 +250,28 @@ export function StopTunnel(): $CancellablePromise<string> {
 }
 
 /**
- * TestDomains concurrently tests HTTP(S) latency for a list of domains.
- * When useTunnel=true, requests are routed through SOCKS5 proxy on :7891 (proxy mode).
- * Used for the Clash Verge-style connectivity test panel.
+ * SwitchControllerNode switches the active node inside a Selector proxy group.
  */
-export function TestDomains(domains: string[], useTunnel: boolean): $CancellablePromise<$models.DomainTestResult[]> {
-    return $Call.ByID(2280881054, domains, useTunnel).then(($result: any) => {
-        return $$createType12($result);
+export function SwitchControllerNode(groupName: string, proxyName: string): $CancellablePromise<string> {
+    return $Call.ByID(2034971061, groupName, proxyName);
+}
+
+/**
+ * TestDomains concurrently tests HTTP(S) latency for a list of domains.
+ * When useProxy=true, routes requests through the active discovered local proxy (Companion or Standalone).
+ */
+export function TestDomains(domains: string[], useProxy: boolean): $CancellablePromise<$models.DomainTestResult[]> {
+    return $Call.ByID(2280881054, domains, useProxy).then(($result: any) => {
+        return $$createType16($result);
     });
 }
 
 /**
- * TestEndpoint tests HTTP(S) reachability from the current network.
+ * TestEndpoint tests HTTP(S) reachability, optionally through the active local proxy.
  */
-export function TestEndpoint(url: string): $CancellablePromise<$models.DiagnosticResult> {
-    return $Call.ByID(1006233284, url).then(($result: any) => {
-        return $$createType8($result);
+export function TestEndpoint(targetURL: string, useProxy: boolean): $CancellablePromise<$models.DiagnosticResult> {
+    return $Call.ByID(1006233284, targetURL, useProxy).then(($result: any) => {
+        return $$createType10($result);
     });
 }
 
@@ -227,13 +279,17 @@ export function TestEndpoint(url: string): $CancellablePromise<$models.Diagnosti
 const $$createType0 = $models.HealthResult.createFrom;
 const $$createType1 = $models.NetworkCheck.createFrom;
 const $$createType2 = $Create.Map($Create.Any, $Create.Any);
-const $$createType3 = $models.ConnectionStatus.createFrom;
-const $$createType4 = $Create.Array($Create.Any);
-const $$createType5 = $models.KillSwitchInfo.createFrom;
-const $$createType6 = $models.AppSettings.createFrom;
-const $$createType7 = $models.NodeConfig.createFrom;
-const $$createType8 = $models.DiagnosticResult.createFrom;
-const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = $models.AuditResult.createFrom;
-const $$createType11 = $models.DomainTestResult.createFrom;
-const $$createType12 = $Create.Array($$createType11);
+const $$createType3 = $models.ClashIntegrationInfo.createFrom;
+const $$createType4 = $models.CompanionStatus.createFrom;
+const $$createType5 = $models.ConnectionStatus.createFrom;
+const $$createType6 = $Create.Array($Create.Any);
+const $$createType7 = $models.KillSwitchInfo.createFrom;
+const $$createType8 = $models.AppSettings.createFrom;
+const $$createType9 = $models.NodeConfig.createFrom;
+const $$createType10 = $models.DiagnosticResult.createFrom;
+const $$createType11 = $Create.Array($$createType10);
+const $$createType12 = $models.ConsistencyAuditResponse.createFrom;
+const $$createType13 = $models.MatrixProbeResponse.createFrom;
+const $$createType14 = $models.AuditResult.createFrom;
+const $$createType15 = $models.DomainTestResult.createFrom;
+const $$createType16 = $Create.Array($$createType15);

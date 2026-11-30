@@ -46,8 +46,8 @@ func (a *App) invalidateOutboundCache() {
 	a.outboundMu.Unlock()
 }
 
-// SetWailsApp injects the main application pointer so the service can emit events.
-func (a *App) SetWailsApp(app *application.App) {
+// setWailsApp injects the main application pointer so the service can emit events (unexported from Wails bindings).
+func (a *App) setWailsApp(app *application.App) {
 	a.wailsApp = app
 }
 
@@ -293,41 +293,57 @@ func (a *App) GetKillSwitchStatus() KillSwitchInfo {
 
 // --- Config Management ---
 
-// NodeConfig represents a simplified server config for the frontend.
+// NodeConfig represents the user's node & routing configuration for the frontend.
 type NodeConfig struct {
-	Server   string `json:"server"`
-	Port     int    `json:"port"`
-	Password string `json:"password"`
-	SNI      string `json:"sni"`
-	// Mode: "proxy" (default, SOCKS5+HTTP, no admin needed) or "tun" (system-wide, requires admin)
-	Mode string `json:"mode"`
-	// ProxyDomains: domains routed through the tunnel (TUN mode, default action = direct)
-	ProxyDomains []string `json:"proxy_domains,omitempty"`
+	Server        string   `json:"server"`
+	Port          int      `json:"port"`
+	Password      string   `json:"password"`
+	SNI           string   `json:"sni"`
+	Mode          string   `json:"mode"` // "proxy" (default) or "tun"
+	ListenPort    int      `json:"listen_port"`
+	DialerProxy   string   `json:"dialer_proxy,omitempty"`
+	BindInterface string   `json:"bind_interface,omitempty"`
+	ProxyDomains  []string `json:"proxy_domains,omitempty"`
 }
 
-// SaveConfig persists the server config to disk.
+// SaveConfig persists the server config to disk with owner-only permissions.
 func (a *App) SaveConfig(node NodeConfig) string {
 	userCfg := config.DefaultUserConfig()
-	userCfg.PrivateNode.Server = node.Server
-	userCfg.PrivateNode.Port = node.Port
+	userCfg.PrivateNode.Server = strings.TrimSpace(node.Server)
+	if node.Port > 0 {
+		userCfg.PrivateNode.Port = node.Port
+	}
 	userCfg.PrivateNode.Password = node.Password
-	if node.SNI != "" {
-		userCfg.PrivateNode.SNI = node.SNI
+	if strings.TrimSpace(node.SNI) != "" {
+		userCfg.PrivateNode.SNI = strings.TrimSpace(node.SNI)
 	}
 	if node.Mode != "" {
 		userCfg.TUN.Mode = node.Mode
 	} else {
-		userCfg.TUN.Mode = "proxy" // default to proxy for safety
+		userCfg.TUN.Mode = "proxy"
 	}
+	if node.ListenPort > 0 {
+		userCfg.TUN.ListenPort = node.ListenPort
+	} else {
+		userCfg.TUN.ListenPort = 7891
+	}
+	userCfg.TUN.DialerProxy = strings.TrimSpace(node.DialerProxy)
+	userCfg.TUN.BindInterface = strings.TrimSpace(node.BindInterface)
+
 	if len(node.ProxyDomains) > 0 {
 		userCfg.Routing.ProxyDomains = node.ProxyDomains
+		// Sync custom list into an active group so both sing-box & Clash generators use it
+		userCfg.Routing.ProxyGroups = []config.ProxyGroup{
+			{
+				Name:         "AI Services",
+				Icon:         "🧠",
+				Enabled:      true,
+				Domains:      node.ProxyDomains,
+				ProcessNames: config.DefaultProxyGroups()[1].ProcessNames,
+			},
+		}
 	}
-	// In proxy mode, default action doesn't matter much; in TUN mode keep direct so only ProxyDomains are tunneled
-	if node.Mode == "tun" {
-		userCfg.Routing.DefaultAction = "direct"
-	} else {
-		userCfg.Routing.DefaultAction = "proxy"
-	}
+	userCfg.Routing.DefaultAction = "direct"
 
 	data, err := yaml.Marshal(userCfg)
 	if err != nil {
@@ -336,12 +352,13 @@ func (a *App) SaveConfig(node NodeConfig) string {
 
 	home, _ := os.UserHomeDir()
 	cfgDir := filepath.Join(home, ".vibe-pairing")
-	os.MkdirAll(cfgDir, 0755)
+	_ = os.MkdirAll(cfgDir, 0700)
 	cfgPath := filepath.Join(cfgDir, "config.yaml")
 
-	if err := os.WriteFile(cfgPath, data, 0644); err != nil {
+	if err := os.WriteFile(cfgPath, data, 0600); err != nil {
 		return fmt.Sprintf("write error: %v", err)
 	}
+	a.emitActivity("CONFIG", "ok", fmt.Sprintf("Saved config (%s mode, %d domains)", userCfg.TUN.Mode, len(userCfg.Routing.ActiveProxyDomains())))
 	return ""
 }
 
@@ -352,26 +369,43 @@ func (a *App) LoadConfig() NodeConfig {
 
 	data, err := os.ReadFile(cfgPath)
 	if err != nil {
-		return NodeConfig{Port: 443, SNI: "www.microsoft.com", Mode: "proxy"}
+		return NodeConfig{
+			Port:         443,
+			SNI:          "www.microsoft.com",
+			Mode:         "proxy",
+			ListenPort:   7891,
+			ProxyDomains: a.GetDefaultProxyDomains(),
+		}
 	}
 
 	var userCfg config.UserConfig
 	if err := yaml.Unmarshal(data, &userCfg); err != nil {
-		return NodeConfig{Port: 443, SNI: "www.microsoft.com", Mode: "proxy"}
+		return NodeConfig{Port: 443, SNI: "www.microsoft.com", Mode: "proxy", ListenPort: 7891}
 	}
 
 	mode := userCfg.TUN.Mode
 	if mode == "" {
 		mode = "proxy"
 	}
+	listenPort := userCfg.TUN.ListenPort
+	if listenPort <= 0 {
+		listenPort = 7891
+	}
+	domains := userCfg.Routing.ActiveProxyDomains()
+	if len(domains) == 0 {
+		domains = a.GetDefaultProxyDomains()
+	}
 
 	return NodeConfig{
-		Server:       userCfg.PrivateNode.Server,
-		Port:         userCfg.PrivateNode.Port,
-		Password:     userCfg.PrivateNode.Password,
-		SNI:          userCfg.PrivateNode.SNI,
-		Mode:         mode,
-		ProxyDomains: userCfg.Routing.ProxyDomains,
+		Server:        userCfg.PrivateNode.Server,
+		Port:          userCfg.PrivateNode.Port,
+		Password:      userCfg.PrivateNode.Password,
+		SNI:           userCfg.PrivateNode.SNI,
+		Mode:          mode,
+		ListenPort:    listenPort,
+		DialerProxy:   userCfg.TUN.DialerProxy,
+		BindInterface: userCfg.TUN.BindInterface,
+		ProxyDomains:  domains,
 	}
 }
 
@@ -581,11 +615,11 @@ func (a *App) CheckNetworkEnvironment(port int) NetworkCheck {
 
 // AppSettings represents user preferences.
 type AppSettings struct {
-	Language      string `json:"language" yaml:"language"`
-	Theme         string `json:"theme" yaml:"theme"`
-	AutoConnect   bool   `json:"auto_connect" yaml:"auto_connect"`
-	CheckInterval int    `json:"check_interval" yaml:"check_interval"`
-	MaxFailures   int    `json:"max_failures" yaml:"max_failures"`
+	Language         string `json:"language" yaml:"language"`
+	Theme            string `json:"theme" yaml:"theme"`
+	ControllerURL    string `json:"controller_url,omitempty" yaml:"controller_url,omitempty"`
+	ControllerSecret string `json:"controller_secret,omitempty" yaml:"controller_secret,omitempty"`
+	ProxyAddr        string `json:"proxy_addr,omitempty" yaml:"proxy_addr,omitempty"`
 }
 
 // GetSettings loads app preferences from disk.
@@ -596,16 +630,20 @@ func (a *App) GetSettings() AppSettings {
 	data, err := os.ReadFile(settingsPath)
 	if err != nil {
 		return AppSettings{
-			Language:      "en",
-			Theme:         "dark",
-			CheckInterval: 10,
-			MaxFailures:   3,
+			Language: "zh",
+			Theme:    "dark",
 		}
 	}
 
 	var settings AppSettings
 	if err := yaml.Unmarshal(data, &settings); err != nil {
-		return AppSettings{Language: "en", Theme: "dark", CheckInterval: 10, MaxFailures: 3}
+		return AppSettings{Language: "zh", Theme: "dark"}
+	}
+	if settings.Language == "" {
+		settings.Language = "zh"
+	}
+	if settings.Theme == "" {
+		settings.Theme = "dark"
 	}
 	return settings
 }
@@ -619,9 +657,9 @@ func (a *App) SaveSettings(settings AppSettings) string {
 
 	home, _ := os.UserHomeDir()
 	cfgDir := filepath.Join(home, ".vibe-pairing")
-	os.MkdirAll(cfgDir, 0755)
+	_ = os.MkdirAll(cfgDir, 0700)
 
-	if err := os.WriteFile(filepath.Join(cfgDir, "settings.yaml"), data, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(cfgDir, "settings.yaml"), data, 0600); err != nil {
 		return fmt.Sprintf("write error: %v", err)
 	}
 	return ""
@@ -637,7 +675,7 @@ func (a *App) GetAppInfo() map[string]string {
 	return map[string]string{
 		"version": Version,
 		"name":    "Vibe-Pairing",
-		"go":      "1.26.1",
+		"go":      strings.TrimPrefix(goruntime.Version(), "go"),
 	}
 }
 
@@ -837,14 +875,20 @@ func (a *App) ResolveDNS(hostname string) DiagnosticResult {
 	}
 }
 
-// TestEndpoint tests HTTP(S) reachability from the current network.
-func (a *App) TestEndpoint(url string) DiagnosticResult {
+// TestEndpoint tests HTTP(S) reachability, optionally through the active local proxy.
+func (a *App) TestEndpoint(targetURL string, useProxy bool) DiagnosticResult {
 	start := time.Now()
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Get(url)
+	if useProxy {
+		_, _, proxyAddr := a.resolveControllerAndProxy()
+		if proxyURL, err := url.Parse("http://" + proxyAddr); err == nil {
+			client.Transport = &http.Transport{Proxy: http.ProxyURL(proxyURL)}
+		}
+	}
+	resp, err := client.Get(targetURL)
 	if err != nil {
 		return DiagnosticResult{
-			Name:     "HTTP: " + url,
+			Name:     "HTTP: " + targetURL,
 			Status:   "fail",
 			Detail:   err.Error(),
 			Duration: int(time.Since(start).Milliseconds()),
@@ -852,9 +896,9 @@ func (a *App) TestEndpoint(url string) DiagnosticResult {
 	}
 	defer resp.Body.Close()
 	return DiagnosticResult{
-		Name:     "HTTP: " + url,
+		Name:     "HTTP: " + targetURL,
 		Status:   statusIf(resp.StatusCode < 500),
-		Detail:   fmt.Sprintf("Status %d %s", resp.StatusCode, resp.Status),
+		Detail:   fmt.Sprintf("HTTP %d (%s)", resp.StatusCode, resp.Status),
 		Duration: int(time.Since(start).Milliseconds()),
 	}
 }
@@ -882,9 +926,8 @@ type DomainTestResult struct {
 }
 
 // TestDomains concurrently tests HTTP(S) latency for a list of domains.
-// When useTunnel=true, requests are routed through SOCKS5 proxy on :7891 (proxy mode).
-// Used for the Clash Verge-style connectivity test panel.
-func (a *App) TestDomains(domains []string, useTunnel bool) []DomainTestResult {
+// When useProxy=true, routes requests through the active discovered local proxy (Companion or Standalone).
+func (a *App) TestDomains(domains []string, useProxy bool) []DomainTestResult {
 	type indexedResult struct {
 		idx int
 		r   DomainTestResult
@@ -892,11 +935,10 @@ func (a *App) TestDomains(domains []string, useTunnel bool) []DomainTestResult {
 	results := make([]DomainTestResult, len(domains))
 	ch := make(chan indexedResult, len(domains))
 
-	// Build HTTP client — optionally via SOCKS5 tunnel
+	_, _, activeProxyAddr := a.resolveControllerAndProxy()
 	makeClient := func() *http.Client {
-		if useTunnel {
-			proxyURL, err := url.Parse("socks5://127.0.0.1:7891")
-			if err == nil {
+		if useProxy && activeProxyAddr != "" {
+			if proxyURL, err := url.Parse("http://" + activeProxyAddr); err == nil {
 				return &http.Client{
 					Timeout:   8 * time.Second,
 					Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)},
@@ -929,10 +971,9 @@ func (a *App) TestDomains(domains []string, useTunnel bool) []DomainTestResult {
 	return results
 }
 
-// GetDefaultProxyDomains returns the built-in AI service domain list.
-// Frontend uses this to populate the proxy domains editor.
+// GetDefaultProxyDomains returns the built-in modern AI + OAuth domain list.
 func (a *App) GetDefaultProxyDomains() []string {
-	return config.DefaultAIProxyDomains
+	return config.DefaultUserConfig().Routing.ActiveProxyDomains()
 }
 
 

@@ -7,14 +7,19 @@ export {
 };
 
 export {
+    ActivityEvent,
     AppSettings,
     AuditItem,
     AuditResult,
+    ClashIntegrationInfo,
+    CompanionStatus,
     ConnectionStatus,
+    ConsistencyAuditResponse,
     DiagnosticResult,
     DomainTestResult,
     HealthResult,
     KillSwitchInfo,
+    MatrixProbeResponse,
     NetworkCheck,
     NodeConfig
 } from "./models.js";

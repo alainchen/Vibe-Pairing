@@ -1,163 +1,173 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { GetSettings, SaveSettings, GetAppInfo, GetKillSwitchStatus } from '../../bindings/github.com/alainchen/vibe-pairing/gui/app'
+import {
+  GetSettings,
+  SaveSettings,
+} from '../../bindings/github.com/alainchen/vibe-pairing/gui/app'
+import { useAppState } from '../store/appState'
+import { useToast } from '../store/toast'
 
 const { t, locale } = useI18n()
+const state = useAppState()
+const toast = useToast()
 
-const language = ref('en')
-const theme = ref('dark')
-const autoConnect = ref(false)
-const checkInterval = ref(10)
-const maxFailures = ref(3)
-const saveStatus = ref<string | null>(null)
-
-const appVersion = ref('...')
-const appGo = ref('...')
-const killSwitchState = ref('...')
+const language = ref('zh')
+const theme = ref<'dark' | 'light'>('dark')
+const controllerUrl = ref('')
+const controllerSecret = ref('')
+const proxyAddr = ref('')
+const saving = ref(false)
 
 const languages = [
-  { value: 'en', label: 'English' },
   { value: 'zh', label: '中文' },
+  { value: 'en', label: 'English' },
   { value: 'ja', label: '日本語' },
 ]
 
-async function loadSettings() {
+async function load() {
   try {
-    const settings = await GetSettings()
-    language.value = settings.language || 'en'
-    locale.value = language.value // Set i18n locale
-    theme.value = settings.theme || 'dark'
-    autoConnect.value = settings.auto_connect || false
-    checkInterval.value = settings.check_interval || 10
-    maxFailures.value = settings.max_failures || 3
-  } catch (err) {
-    console.error('Load settings failed:', err)
-  }
+    const s = await GetSettings()
+    language.value = s.language || 'zh'
+    theme.value = s.theme === 'light' ? 'light' : 'dark'
+    controllerUrl.value = s.controller_url || ''
+    controllerSecret.value = s.controller_secret || ''
+    proxyAddr.value = s.proxy_addr || ''
+  } catch {}
 }
 
-async function saveSettingsToBackend() {
-  const err = await SaveSettings({
-    language: language.value,
-    theme: theme.value,
-    auto_connect: autoConnect.value,
-    check_interval: checkInterval.value,
-    max_failures: maxFailures.value,
-  })
-  if (err) {
-    saveStatus.value = '❌ ' + err
-  } else {
-    saveStatus.value = '✅ Defaults saved'
-    setTimeout(() => { saveStatus.value = null }, 2000)
-  }
-}
-
-async function loadAppInfo() {
+async function persist(showToast = true) {
+  saving.value = true
   try {
-    const info = await GetAppInfo()
-    appVersion.value = info?.version || '0.?.?'
-    appGo.value = info?.go || '1.26.1'
-  } catch (err) {
-    appVersion.value = '0.?.?'
+    locale.value = language.value
+    state.applyTheme(theme.value)
+    const err = await SaveSettings({
+      language: language.value,
+      theme: theme.value,
+      controller_url: controllerUrl.value.trim(),
+      controller_secret: controllerSecret.value.trim(),
+      proxy_addr: proxyAddr.value.trim(),
+    })
+    if (err) {
+      toast.error(err)
+    } else {
+      if (showToast) toast.success(t('settings.saved'))
+      await state.refreshCompanion()
+    }
+  } finally {
+    saving.value = false
   }
 }
-
-async function loadKillSwitchStatus() {
-  try {
-    const ks = await GetKillSwitchStatus()
-    killSwitchState.value = ks.state || 'disabled'
-  } catch {
-    killSwitchState.value = 'disabled'
-  }
-}
-
-// Auto-save settings on change
-watch([language, theme, autoConnect, checkInterval, maxFailures], () => {
-  locale.value = language.value // Instantly switch UI language
-  saveSettingsToBackend()
-}, { deep: true })
 
 onMounted(() => {
-  loadSettings()
-  loadAppInfo()
-  loadKillSwitchStatus()
+  load()
 })
 </script>
 
 <template>
-  <div class="fade-enter">
+  <div class="fade-enter settings-page">
     <div class="page-header">
-      <h1 class="page-title">{{ t('settings.title', 'Settings') }}</h1>
+      <div>
+        <h1 class="page-title">{{ t('settings.title') }}</h1>
+        <p class="page-subtitle">{{ t('settings.subtitle') }}</p>
+      </div>
+      <button class="btn-primary" :disabled="saving" @click="persist(true)">
+        {{ t('config.save') }}
+      </button>
     </div>
 
-    <!-- General -->
-    <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">GENERAL</div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+    <!-- Appearance & Language -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom: 12px;">{{ t('settings.appearance') }}</div>
+      <div class="grid-2">
         <div>
-          <label class="input-label">{{ t('settings.language', 'Language') }}</label>
-          <select v-model="language" class="input-field">
-            <option v-for="lang in languages" :key="lang.value" :value="lang.value">
-              {{ lang.label }}
-            </option>
+          <label class="input-label">{{ t('settings.language') }}</label>
+          <select v-model="language" class="input-field" @change="persist(false)">
+            <option v-for="l in languages" :key="l.value" :value="l.value">{{ l.label }}</option>
           </select>
         </div>
         <div>
-          <label class="input-label">{{ t('settings.theme', 'Theme') }}</label>
-          <select v-model="theme" class="input-field">
-            <option value="dark">{{ t('settings.dark', 'Dark') }}</option>
-            <option value="light">{{ t('settings.light', 'Light') }}</option>
+          <label class="input-label">{{ t('settings.theme') }}</label>
+          <select v-model="theme" class="input-field" @change="persist(false)">
+            <option value="dark">{{ t('settings.dark') }}</option>
+            <option value="light">{{ t('settings.light') }}</option>
           </select>
         </div>
       </div>
-
-      <div style="margin-top: 16px; display: flex; align-items: center; gap: 8px;">
-        <input type="checkbox" v-model="autoConnect" id="autoConnect" style="accent-color: var(--accent);" />
-        <label for="autoConnect" style="font-size: 13px; color: var(--text-secondary); cursor: pointer;">
-          {{ t('settings.auto_connect', 'Auto-connect on startup') }}
-        </label>
-      </div>
-
-      <div v-if="saveStatus" style="margin-top: 12px; font-size: 12px; color: var(--success);">
-        {{ saveStatus }}
-      </div>
     </div>
 
-    <!-- Kill Switch -->
-    <div class="card" style="margin-bottom: 16px;">
-      <div class="card-title">{{ t('killswitch.title', 'Kill Switch') }}</div>
-      <div style="margin-bottom: 12px; font-size: 13px; color: var(--text-secondary);">
-        Status: 
-        <span :style="{ color: killSwitchState === 'tripped' ? 'var(--error)' : killSwitchState === 'armed' ? 'var(--success)' : 'var(--text-muted)' }">
-          {{ t('killswitch.' + killSwitchState, killSwitchState.toUpperCase()) }}
-        </span>
+    <!-- Optional Companion Controller Overrides -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">{{ t('settings.controller_override') }}</span>
+        <span class="badge muted">{{ t('settings.auto_discover_hint') }}</span>
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div class="grid-2" style="margin-bottom: 10px;">
         <div>
-          <label class="input-label">{{ t('settings.check_interval', 'Check interval (seconds)') }}</label>
-          <input v-model.number="checkInterval" class="input-field" type="number" min="5" max="60" />
+          <label class="input-label">{{ t('settings.controller_url') }}</label>
+          <input
+            v-model="controllerUrl"
+            class="input-field mono"
+            placeholder="http://127.0.0.1:9090"
+          />
         </div>
         <div>
-          <label class="input-label">{{ t('settings.max_failures', 'Max failures') }}</label>
-          <input v-model.number="maxFailures" class="input-field" type="number" min="1" max="10" />
+          <label class="input-label">{{ t('settings.controller_secret') }}</label>
+          <input
+            v-model="controllerSecret"
+            class="input-field mono"
+            type="password"
+            :placeholder="t('config.optional')"
+          />
         </div>
+      </div>
+      <div>
+        <label class="input-label">{{ t('settings.proxy_addr') }}</label>
+        <input
+          v-model="proxyAddr"
+          class="input-field mono"
+          placeholder="127.0.0.1:7897"
+        />
       </div>
     </div>
 
     <!-- About -->
     <div class="card">
-      <div class="card-title">{{ t('settings.about', 'About') }}</div>
-      <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.8;">
-        <div><strong style="color: var(--text-primary);">Vibe-Pairing</strong> v{{ appVersion }}</div>
-        <div>Secure Nested Proxy Tunnel</div>
-        <div style="margin-top: 8px; color: var(--text-muted);">
-           github.com/alainchen/Vibe-Pairing
-        </div>
-        <div style="margin-top: 4px; color: var(--text-muted); font-size: 11px;">
-           Wails v3 + Vue3 + Go {{ appGo }} | MIT License
+      <div class="card-title" style="margin-bottom: 10px;">{{ t('settings.about') }}</div>
+      <div class="about-body">
+        <div><strong>Vibe-Pairing</strong> <span class="mono">v{{ state.appVersion.value }}</span></div>
+        <div class="about-desc">{{ t('settings.about_desc') }}</div>
+        <div class="mono about-meta">
+          Wails v3 · Vue 3 · Go {{ state.goVersion.value || '1.26' }} · MIT License
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.about-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.about-desc {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.about-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+</style>

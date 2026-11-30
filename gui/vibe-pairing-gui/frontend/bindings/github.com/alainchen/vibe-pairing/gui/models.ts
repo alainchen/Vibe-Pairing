@@ -5,15 +5,63 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as probe$0 from "../internal/probe/models.js";
+
+/**
+ * ActivityEvent is emitted to the frontend Logs / Overview timeline.
+ */
+export class ActivityEvent {
+    "time": string;
+
+    /**
+     * CONTROLLER, MATRIX, AUDIT, TUNNEL, CONFIG, SYSTEM
+     */
+    "category": string;
+
+    /**
+     * info, ok, warn, error
+     */
+    "level": string;
+    "message": string;
+
+    /** Creates a new ActivityEvent instance. */
+    constructor($$source: Partial<ActivityEvent> = {}) {
+        if (!("time" in $$source)) {
+            this["time"] = "";
+        }
+        if (!("category" in $$source)) {
+            this["category"] = "";
+        }
+        if (!("level" in $$source)) {
+            this["level"] = "";
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ActivityEvent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ActivityEvent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ActivityEvent($$parsedSource as Partial<ActivityEvent>);
+    }
+}
+
 /**
  * AppSettings represents user preferences.
  */
 export class AppSettings {
     "language": string;
     "theme": string;
-    "auto_connect": boolean;
-    "check_interval": number;
-    "max_failures": number;
+    "controller_url"?: string;
+    "controller_secret"?: string;
+    "proxy_addr"?: string;
 
     /** Creates a new AppSettings instance. */
     constructor($$source: Partial<AppSettings> = {}) {
@@ -22,15 +70,6 @@ export class AppSettings {
         }
         if (!("theme" in $$source)) {
             this["theme"] = "";
-        }
-        if (!("auto_connect" in $$source)) {
-            this["auto_connect"] = false;
-        }
-        if (!("check_interval" in $$source)) {
-            this["check_interval"] = 0;
-        }
-        if (!("max_failures" in $$source)) {
-            this["max_failures"] = 0;
         }
 
         Object.assign(this, $$source);
@@ -118,6 +157,129 @@ export class AuditResult {
 }
 
 /**
+ * ClashIntegrationInfo exposes local profile integration status to the GUI.
+ */
+export class ClashIntegrationInfo {
+    "installed": boolean;
+    "data_dir": string;
+    "active_name": string;
+    "active_uid": string;
+    "vp_injected": boolean;
+    "error"?: string;
+
+    /** Creates a new ClashIntegrationInfo instance. */
+    constructor($$source: Partial<ClashIntegrationInfo> = {}) {
+        if (!("installed" in $$source)) {
+            this["installed"] = false;
+        }
+        if (!("data_dir" in $$source)) {
+            this["data_dir"] = "";
+        }
+        if (!("active_name" in $$source)) {
+            this["active_name"] = "";
+        }
+        if (!("active_uid" in $$source)) {
+            this["active_uid"] = "";
+        }
+        if (!("vp_injected" in $$source)) {
+            this["vp_injected"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ClashIntegrationInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ClashIntegrationInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ClashIntegrationInfo($$parsedSource as Partial<ClashIntegrationInfo>);
+    }
+}
+
+/**
+ * CompanionStatus is the unified runtime snapshot combining the local routing
+ * controller (Companion Mode) and the standalone sing-box tunnel.
+ */
+export class CompanionStatus {
+    "controller_available": boolean;
+    "core_version": string;
+    "endpoint": string;
+    "proxy_addr": string;
+    "tun_enabled": boolean;
+    "group_count": number;
+    "active_ai_group": string;
+    "active_ai_leaf": string;
+    "active_direct_group": string;
+    "active_direct_leaf": string;
+    "error"?: string;
+    "standalone_state": string;
+    "standalone_mode": string;
+    "standalone_port": number;
+    "standalone_pid": number;
+    "standalone_uptime": string;
+
+    /** Creates a new CompanionStatus instance. */
+    constructor($$source: Partial<CompanionStatus> = {}) {
+        if (!("controller_available" in $$source)) {
+            this["controller_available"] = false;
+        }
+        if (!("core_version" in $$source)) {
+            this["core_version"] = "";
+        }
+        if (!("endpoint" in $$source)) {
+            this["endpoint"] = "";
+        }
+        if (!("proxy_addr" in $$source)) {
+            this["proxy_addr"] = "";
+        }
+        if (!("tun_enabled" in $$source)) {
+            this["tun_enabled"] = false;
+        }
+        if (!("group_count" in $$source)) {
+            this["group_count"] = 0;
+        }
+        if (!("active_ai_group" in $$source)) {
+            this["active_ai_group"] = "";
+        }
+        if (!("active_ai_leaf" in $$source)) {
+            this["active_ai_leaf"] = "";
+        }
+        if (!("active_direct_group" in $$source)) {
+            this["active_direct_group"] = "";
+        }
+        if (!("active_direct_leaf" in $$source)) {
+            this["active_direct_leaf"] = "";
+        }
+        if (!("standalone_state" in $$source)) {
+            this["standalone_state"] = "";
+        }
+        if (!("standalone_mode" in $$source)) {
+            this["standalone_mode"] = "";
+        }
+        if (!("standalone_port" in $$source)) {
+            this["standalone_port"] = 0;
+        }
+        if (!("standalone_pid" in $$source)) {
+            this["standalone_pid"] = 0;
+        }
+        if (!("standalone_uptime" in $$source)) {
+            this["standalone_uptime"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CompanionStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CompanionStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CompanionStatus($$parsedSource as Partial<CompanionStatus>);
+    }
+}
+
+/**
  * ConnectionStatus represents the current tunnel state for the frontend.
  */
 export class ConnectionStatus {
@@ -182,6 +344,32 @@ export class ConnectionStatus {
     static createFrom($$source: any = {}): ConnectionStatus {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new ConnectionStatus($$parsedSource as Partial<ConnectionStatus>);
+    }
+}
+
+/**
+ * ConsistencyAuditResponse wraps probe.ConsistencyReport with an explicit error string.
+ */
+export class ConsistencyAuditResponse {
+    "report"?: probe$0.ConsistencyReport | null;
+    "error"?: string;
+
+    /** Creates a new ConsistencyAuditResponse instance. */
+    constructor($$source: Partial<ConsistencyAuditResponse> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ConsistencyAuditResponse instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ConsistencyAuditResponse {
+        const $$createField0_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("report" in $$parsedSource) {
+            $$parsedSource["report"] = $$createField0_0($$parsedSource["report"]);
+        }
+        return new ConsistencyAuditResponse($$parsedSource as Partial<ConsistencyAuditResponse>);
     }
 }
 
@@ -330,6 +518,32 @@ export class KillSwitchInfo {
 }
 
 /**
+ * MatrixProbeResponse wraps probe.MatrixReport with an explicit error string for Wails IPC.
+ */
+export class MatrixProbeResponse {
+    "report"?: probe$0.MatrixReport | null;
+    "error"?: string;
+
+    /** Creates a new MatrixProbeResponse instance. */
+    constructor($$source: Partial<MatrixProbeResponse> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MatrixProbeResponse instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MatrixProbeResponse {
+        const $$createField0_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("report" in $$parsedSource) {
+            $$parsedSource["report"] = $$createField0_0($$parsedSource["report"]);
+        }
+        return new MatrixProbeResponse($$parsedSource as Partial<MatrixProbeResponse>);
+    }
+}
+
+/**
  * NetworkCheck describes the result of a network environment check.
  */
 export class NetworkCheck {
@@ -382,7 +596,7 @@ export class NetworkCheck {
 }
 
 /**
- * NodeConfig represents a simplified server config for the frontend.
+ * NodeConfig represents the user's node & routing configuration for the frontend.
  */
 export class NodeConfig {
     "server": string;
@@ -391,13 +605,12 @@ export class NodeConfig {
     "sni": string;
 
     /**
-     * Mode: "proxy" (default, SOCKS5+HTTP, no admin needed) or "tun" (system-wide, requires admin)
+     * "proxy" (default) or "tun"
      */
     "mode": string;
-
-    /**
-     * ProxyDomains: domains routed through the tunnel (TUN mode, default action = direct)
-     */
+    "listen_port": number;
+    "dialer_proxy"?: string;
+    "bind_interface"?: string;
     "proxy_domains"?: string[];
 
     /** Creates a new NodeConfig instance. */
@@ -417,6 +630,9 @@ export class NodeConfig {
         if (!("mode" in $$source)) {
             this["mode"] = "";
         }
+        if (!("listen_port" in $$source)) {
+            this["listen_port"] = 0;
+        }
 
         Object.assign(this, $$source);
     }
@@ -425,10 +641,10 @@ export class NodeConfig {
      * Creates a new NodeConfig instance from a string or object.
      */
     static createFrom($$source: any = {}): NodeConfig {
-        const $$createField5_0 = $$createType2;
+        const $$createField8_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("proxy_domains" in $$parsedSource) {
-            $$parsedSource["proxy_domains"] = $$createField5_0($$parsedSource["proxy_domains"]);
+            $$parsedSource["proxy_domains"] = $$createField8_0($$parsedSource["proxy_domains"]);
         }
         return new NodeConfig($$parsedSource as Partial<NodeConfig>);
     }
@@ -437,4 +653,8 @@ export class NodeConfig {
 // Private type creation functions
 const $$createType0 = AuditItem.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
+const $$createType2 = probe$0.ConsistencyReport.createFrom;
+const $$createType3 = $Create.Nullable($$createType2);
+const $$createType4 = probe$0.MatrixReport.createFrom;
+const $$createType5 = $Create.Nullable($$createType4);
+const $$createType6 = $Create.Array($Create.Any);

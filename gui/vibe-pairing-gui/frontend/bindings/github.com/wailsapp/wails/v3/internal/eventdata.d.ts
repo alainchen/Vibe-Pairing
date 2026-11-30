@@ -12,6 +12,7 @@ import type * as main$0 from "../../../../alainchen/vibe-pairing/gui/models.js";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "activity_event": main$0.ActivityEvent;
             "time": string;
             "tunnel_log": string;
             "tunnel_status_update": main$0.ConnectionStatus;
